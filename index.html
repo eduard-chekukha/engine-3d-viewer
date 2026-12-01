@@ -1,0 +1,1057 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Макет мотора 1G-FE</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: workshop-manual sheet — 3D stand on the left, parts index on the right, part card under the stand */
+:root{
+  --bg:#e9edf0; --panel:#ffffff; --sunk:#f3f5f7; --fg:#17202a; --muted:#5b6875; --line:#d2d9df;
+  --accent:#c95a16; --accent-ink:#ffffff; --stage-a:#f4f6f8; --stage-b:#d5dce2;
+  --lbl-bg:rgba(255,255,255,.88); --lbl-fg:#17202a; --grid1:#9aa6b1; --grid2:#c3cbd2;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161b; --panel:#182027; --sunk:#141b21; --fg:#e2e8ed; --muted:#93a1ad; --line:#2a353f;
+  --accent:#f08a3c; --accent-ink:#1a1009; --stage-a:#1d262e; --stage-b:#0d1216;
+  --lbl-bg:rgba(20,27,33,.88); --lbl-fg:#e2e8ed; --grid1:#3a4752; --grid2:#25303a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161b; --panel:#182027; --sunk:#141b21; --fg:#e2e8ed; --muted:#93a1ad; --line:#2a353f;
+  --accent:#f08a3c; --accent-ink:#1a1009; --stage-a:#1d262e; --stage-b:#0d1216;
+  --lbl-bg:rgba(20,27,33,.88); --lbl-fg:#e2e8ed; --grid1:#3a4752; --grid2:#25303a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.app{max-width:1480px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px;display:grid;gap:18px}
+header{display:grid;gap:10px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(34px,5vw,52px);line-height:1;margin:0;letter-spacing:.01em;text-wrap:balance}
+h1 span{color:var(--accent)}
+.specs{display:flex;flex-wrap:wrap;gap:6px}
+.spec{font-family:var(--f-mono);font-size:12.5px;padding:4px 9px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-variant-numeric:tabular-nums;white-space:nowrap}
+.spec b{font-weight:500;color:var(--muted);margin-right:6px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.left{display:grid;gap:12px;min-width:0}
+.stage{position:relative;height:min(70vh,700px);min-height:380px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(120% 90% at 50% 35%,var(--stage-a),var(--stage-b))}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;font:500 11.5px/1.2 var(--f-body);color:var(--lbl-fg);background:var(--lbl-bg);border:1px solid var(--line);border-radius:3px;padding:2px 6px;white-space:nowrap;will-change:transform;user-select:none}
+.lbl.grp{font:600 13px/1.1 var(--f-display);letter-spacing:.05em;text-transform:uppercase;padding:3px 8px}
+.lbl.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);z-index:2}
+.lbl::before{content:"";position:absolute;left:-4px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--accent)}
+.hud{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.hud .tag{font-family:var(--f-mono);font-size:11.5px;background:var(--lbl-bg);border:1px solid var(--line);border-radius:3px;padding:3px 8px}
+.hint{position:absolute;right:10px;bottom:8px;font-size:11.5px;color:var(--muted);pointer-events:none;text-align:right}
+.views{position:absolute;right:10px;top:10px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+.views button{font:500 12px var(--f-body);padding:4px 8px;border-radius:3px;border:1px solid var(--line);background:var(--lbl-bg);color:var(--fg);cursor:pointer}
+.views button:hover{border-color:var(--accent)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.slider{display:grid;gap:6px;min-width:0}
+.slider-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.slider-top label{font-family:var(--f-display);font-weight:600;font-size:17px;letter-spacing:.03em;text-transform:uppercase}
+.slider-top output{font-family:var(--f-mono);font-size:12.5px;color:var(--accent);text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:26px}
+.ticks{display:grid;grid-template-columns:repeat(6,1fr);font-size:10.5px;color:var(--muted);font-family:var(--f-mono);gap:2px}
+.ticks span{border-left:1px solid var(--line);padding-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ticks span.on{color:var(--accent);border-color:var(--accent)}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button,.tbtn{font:500 13px var(--f-body);padding:7px 11px;border:0;background:var(--sunk);color:var(--fg);cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true],.tbtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.tbtn{border:1px solid var(--line);border-radius:5px}
+.grp-lbl{font-size:12px;color:var(--muted);margin-right:-2px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* info card */
+.info{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:grid;gap:14px;min-width:0}
+.info-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.info h2{font-family:var(--f-display);font-weight:700;font-size:30px;line-height:1.05;margin:2px 0 0;text-wrap:balance}
+.nav{display:flex;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);background:var(--sunk);border-radius:4px;padding:3px 8px}
+.chip b{font-weight:400;color:var(--muted);margin-right:5px}
+.info-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px 24px}
+.info h3{font-family:var(--f-mono);font-size:11.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.info p{margin:0;max-width:68ch}
+.info .block+.block{margin-top:14px}
+dl.kv{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:14px}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:12.5px;color:var(--muted)}
+/* parts index */
+.side{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:grid;grid-template-rows:auto minmax(0,1fr);max-height:calc(min(70vh,700px) + 160px);min-width:0;position:sticky;top:12px}
+.side-head{padding:12px 12px 8px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.side-head h2{font-family:var(--f-display);font-size:20px;margin:0;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+.side input[type=search]{width:100%;font:14px var(--f-body);padding:7px 9px;border-radius:5px;border:1px solid var(--line);background:var(--sunk);color:var(--fg)}
+.list{overflow:auto;padding:6px 6px 10px}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:0}
+summary{display:flex;align-items:center;gap:8px;padding:8px 6px;cursor:pointer;list-style:none;font-weight:600;font-size:14px}
+summary::-webkit-details-marker{display:none}
+summary .dot{width:9px;height:9px;border-radius:2px;flex:none}
+summary .n{margin-left:auto;font-family:var(--f-mono);font-size:11.5px;color:var(--muted);font-weight:400}
+summary input{margin:0;accent-color:var(--accent);width:16px;height:16px;flex:none}
+.plist{display:grid;padding:0 0 6px 4px}
+.pbtn{display:flex;gap:8px;align-items:baseline;text-align:left;font:14px var(--f-body);color:var(--fg);background:none;border:0;border-radius:4px;padding:5px 8px 5px 22px;cursor:pointer;width:100%}
+.pbtn:hover{background:var(--sunk)}
+.pbtn .id{font-family:var(--f-mono);font-size:11px;color:var(--muted);flex:none;width:42px}
+.pbtn.sel{background:var(--accent);color:var(--accent-ink)}
+.pbtn.sel .id{color:inherit}
+.pbtn.off{opacity:.45}
+footer{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;font-size:13.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+footer h3{font-family:var(--f-mono);font-size:11.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;margin:0 0 6px;color:var(--fg)}
+footer p{margin:0 0 8px;max-width:70ch}
+footer a{color:var(--accent)}
+@media (max-width:1080px){.work{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:520px}}
+@media (max-width:720px){
+  .controls{grid-template-columns:minmax(0,1fr)}.toggles{justify-content:flex-start}
+  .info-grid{grid-template-columns:minmax(0,1fr)}
+  .stage{height:58vh;min-height:330px}
+  .views{max-width:100%;left:10px;right:10px;top:auto;bottom:30px;justify-content:center}
+  .hint{left:10px;right:10px;text-align:center}
+  #hudSel{display:none}
+  .views button{font-size:11.5px;padding:4px 7px}
+  .info h2{font-size:25px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="app">
+  <header>
+    <div class="eyebrow">Toyota Chaser GX100 Tourer · 1G-FE с распределителем (09.1996–08.1998) · АКПП A42DE · кондиционер</div>
+    <h1>Мотор <span>1G-FE</span> по деталям</h1>
+    <div class="specs" id="specs">
+      <div class="spec"><b>V</b>1988 см³</div>
+      <div class="spec"><b>D×S</b>75,0 × 75,0 мм</div>
+      <div class="spec"><b>ГРМ</b>DOHC 24V, ремень</div>
+      <div class="spec"><b>ε</b>9,6 : 1</div>
+      <div class="spec"><b>N</b>140 л.с. / 5600</div>
+      <div class="spec"><b>M</b>181 Н·м / 4400</div>
+      <div class="spec"><b>Порядок</b>1-5-3-6-2-4</div>
+      <div class="spec" id="dimSpec"><b>Габариты макета</b>…</div>
+    </div>
+  </header>
+
+  <div class="work">
+    <div class="left">
+      <div class="stage" id="stage">
+        <div class="loading" id="loading">Загрузка 3D-модели…</div>
+        <div class="labels" id="labels"></div>
+        <div class="hud"><span class="tag" id="hudStage">Собран</span><span class="tag" id="hudSel"></span></div>
+        <div class="views" id="views">
+          <button data-view="iso">3/4</button><button data-view="front">Спереди</button><button data-view="intake">Впуск</button><button data-view="exhaust">Выпуск</button><button data-view="top">Сверху</button><button data-view="rear">Сзади</button>
+        </div>
+        <div class="hint" id="hint">Вращение: перетаскивание · масштаб: колесо или щипок · выбор: нажмите на деталь</div>
+      </div>
+
+      <div class="controls">
+        <div class="slider">
+          <div class="slider-top"><label for="explode">Разборка</label><output id="stageOut" for="explode">Собран</output></div>
+          <input type="range" id="explode" min="0" max="1000" value="0" step="1" aria-label="Степень разборки">
+          <div class="ticks" id="ticks"></div>
+        </div>
+        <div class="toggles">
+          <span class="grp-lbl">Подписи</span>
+          <div class="seg" id="lblSeg" role="group" aria-label="Подписи">
+            <button data-mode="off" aria-pressed="false">Выкл</button><button data-mode="groups" aria-pressed="true">Узлы</button><button data-mode="parts" aria-pressed="false">Детали</button>
+          </div>
+          <button class="tbtn" id="xray" aria-pressed="false" title="Полупрозрачные блок, ГБЦ, крышки и поддон">Рентген</button>
+          <button class="tbtn" id="spinBtn" aria-pressed="false" title="Прокрутка коленвала: поршни, шатуны, распредвалы, шкивы">Прокрутить</button>
+        </div>
+      </div>
+
+      <section class="info" id="info" aria-live="polite">
+        <div class="info-head">
+          <div>
+            <div class="eyebrow" id="iGroup"></div>
+            <h2 id="iName"></h2>
+          </div>
+          <div class="nav">
+            <button class="tbtn" id="prevBtn" aria-label="Предыдущая деталь">←</button>
+            <button class="tbtn" id="nextBtn" aria-label="Следующая деталь">→</button>
+          </div>
+        </div>
+        <div class="chips" id="iChips"></div>
+        <div class="info-grid">
+          <div>
+            <div class="block"><h3>Назначение</h3><p id="iPurpose"></p></div>
+            <div class="block"><h3>Обслуживание и типовые неисправности</h3><p id="iService"></p></div>
+          </div>
+          <div class="block"><h3>Характеристики</h3><dl class="kv" id="iSpecs"></dl></div>
+        </div>
+        <div class="actions">
+          <button class="tbtn" id="focusBtn">Приблизить</button>
+          <button class="tbtn" id="isoBtn" aria-pressed="false">Показать только её</button>
+          <button class="tbtn" id="hideBtn">Скрыть деталь</button>
+          <button class="tbtn" id="showAllBtn">Показать всё</button>
+        </div>
+        <p class="note">Данные взяты из руководства «Toyota Mark II / Chaser / Cresta 1996–2001» (Легион-Автодата). В поле «Источник» указаны страницы. Знак «≈» означает, что в руководстве этой величины нет: она оценена по фото или пропорциям. Номер вида «13568-xxxxx» обозначает группу каталога Toyota, последние цифры зависят от комплектации.</p>
+      </section>
+    </div>
+
+    <aside class="side">
+      <div class="side-head">
+        <h2>Состав мотора</h2>
+        <input type="search" id="search" placeholder="Поиск детали или кода" aria-label="Поиск детали">
+      </div>
+      <div class="list" id="list"></div>
+    </aside>
+  </div>
+
+  <footer>
+    <div>
+      <h3>Как построена модель</h3>
+      <p>Компоновка, состав деталей, схемы ремней и ГРМ, а также размеры, указанные в руководстве, взяты из разделов 1G-FE «с 09.1996 г.» (с распределителем). Положение и пропорции навесного сверены с фотографиями снятого мотора 19000-70300 со всех сторон.</p>
+      <p>В руководстве нет шага цилиндров, длины шатуна, высоты блока и ГБЦ и диаметров тарелок клапанов. Эти величины оценены и отмечены «≈». Масштаб 1 : 1, единица сцены равна 1 мм. Стороны указаны по ходу автомобиля: впуск, генератор и компрессор кондиционера стоят слева (LH), выпуск и насос ГУР справа (RH).</p>
+      <p>Катушка зажигания, коммутатор и датчик давления во впускном коллекторе (MAP) крепятся к кузову, поэтому в модели мотора их нет.</p>
+    </div>
+    <div>
+      <h3>Источники</h3>
+      <p>Toyota Mark II / Chaser / Cresta 1996–2001: устройство, обслуживание и ремонт. М.: Легион-Автодата, 2006. Стр. 3, 34–40, 53–65, 68, 94–131, 152–225.</p>
+      <p><a href="https://baza.drom.ru/omsk/sell_spare_parts/dvigatel-toyota-1gfe-2.0-mpi-dist-2rwd-140hp-chaser-cresta-mark-ii-19000-70300-g18646925188.html" target="_blank" rel="noopener">Фото мотора 1G-FE (Dist) 19000-70300 на drom.ru</a>: виды спереди, сзади, сверху, со стороны впуска и выпуска.</p>
+    </div>
+  </footer>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ============ ГЕОМЕТРИЯ ДВИГАТЕЛЯ (мм) ============
+   Ось X — вдоль коленвала, +X вперёд (к ремню ГРМ). +Y вверх.
+   +Z — левая сторона (LH, впуск), −Z — правая сторона (RH, выпуск).  */
+const deg = Math.PI/180;
+const P = 84;          // шаг цилиндров ≈ (в руководстве нет)
+const R = 37.5;        // радиус кривошипа (ход 75, РЭ стр. 3)
+const LROD = 133;      // межцентровое шатуна ≈
+const CH = 30;         // ось пальца → днище ≈
+const BF = 255;        // передний/задний торец блока ≈
+const DECK = 200;      // ось КВ → плоскость блока ≈
+const CAMY = 320, CAMZ = 35; // оси распредвалов: следует из длины клапана 93,4 мм и угла ≈11°
+const CX = i => (3.5 - i) * P;           // 1-й цилиндр спереди
+const JX = j => Math.max(-252, Math.min(252, (j - 3) * P));
+const TDC = {1:0, 5:120, 3:240, 6:360, 2:480, 4:600};
+const FIRING = [1,5,3,6,2,4];
+// Привод ГРМ, вид спереди (РЭ стр. 59): шкив распредвала вверху (на выпускном валу),
+// обводной ролик слева-посередине (сторона выпуска), натяжитель справа вверху, шкив масляного насоса справа от КВ.
+const PL = { crank:{y:0,z:0,r:26}, oil:{y:56,z:72,r:27}, idler:{y:120,z:-20,r:22}, tens:{y:216,z:52,r:26}, cam:{y:CAMY,z:-CAMZ,r:52} };
+// Навесное, вид спереди (РЭ стр. 37 + фото): помпа и вентилятор смещены к выпуску, генератор вверху слева (впуск),
+// компрессор кондиционера внизу слева с обводным роликом, насос ГУР внизу справа (выпуск).
+const AP = { crank:{y:0,z:0,r:78}, wp:{y:150,z:-95,r:55}, alt:{y:205,z:165,r:32}, ac:{y:30,z:178,r:58}, acIdler:{y:105,z:72,r:28}, ps:{y:40,z:-180,r:52} };
+const XT0 = 264, XT1 = 286;              // плоскость ремня ГРМ
+const XAC = [306,318], XALT = [320,332], XPS = [334,346]; // плоскости трёх ремней навесного
+
+/* ============ МАТЕРИАЛЫ ============ */
+const MATS = {
+  iron:[0x6d737a,.35,.72], alu:[0xc3c8cd,.55,.38], aluDark:[0x99a0a7,.5,.5], steel:[0xa3abb3,.85,.28],
+  darkSteel:[0x555c63,.7,.42], black:[0x2a2d32,.15,.62], rubber:[0x18191b,0,.92], cover:[0xb5babf,.55,.45],
+  exhaust:[0x6e5a4d,.45,.78], ceramic:[0xedece6,0,.35], copper:[0xb87333,.8,.35], wire:[0x23262b,.05,.55],
+  white:[0xe4e2dc,.2,.5], zinc:[0xc9b46c,.65,.4], gasket:[0x8f8c81,.55,.6], red:[0xa23526,.2,.5],
+  fan:[0xd8c08a,.05,.6], brass:[0xb0914a,.75,.35], bore:[0x3a3e43,.8,.3], yellow:[0xd9a521,.1,.5], shield:[0xb9b6ae,.7,.45]
+};
+const baseMat = {};
+for (const [k,[c,m,r]] of Object.entries(MATS)) baseMat[k] = new THREE.MeshStandardMaterial({color:c, metalness:m, roughness:r, side:THREE.DoubleSide});
+
+/* ============ ХЕЛПЕРЫ ============ */
+const V3 = (x,y,z)=>new THREE.Vector3(x,y,z);
+function add(parent, geo, mat, pos, rot){ const o = new THREE.Mesh(geo, mat); if(pos) o.position.set(pos[0],pos[1],pos[2]); if(rot) o.rotation.set(rot[0],rot[1],rot[2]); parent.add(o); return o; }
+const box = (w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const cylY = (r,h,seg=32,rTop)=>new THREE.CylinderGeometry(rTop??r, r, h, seg);
+const cylX = (r,h,seg=40)=>{ const g=new THREE.CylinderGeometry(r,r,h,seg); g.rotateZ(-Math.PI/2); return g; };
+const cylZ = (r,h,seg=32)=>{ const g=new THREE.CylinderGeometry(r,r,h,seg); g.rotateX(Math.PI/2); return g; };
+const cylXs = (r,x0,x1,seg=40)=>{ const g=cylX(r,x1-x0,seg); g.translate((x0+x1)/2,0,0); return g; };
+function exX(shape,x0,x1,bev=0,cs=24){ const depth=Math.max(.1,(x1-x0)-2*bev); const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:2,curveSegments:cs}); g.rotateY(-Math.PI/2); g.translate(x1-bev,0,0); return g; }
+function exY(shape,y0,y1,bev=0){ const depth=Math.max(.1,(y1-y0)-2*bev); const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:2,curveSegments:32}); g.rotateX(-Math.PI/2); g.translate(0,y0+bev,0); return g; }
+function exZ(shape,z0,z1){ const g=new THREE.ExtrudeGeometry(shape,{depth:z1-z0,bevelEnabled:false,curveSegments:16}); g.translate(0,0,z0); return g; }
+function hull(points){ const p=points.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]); const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lo=[]; for(const q of p){ while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0) lo.pop(); lo.push(q); }
+  const up=[]; for(let i=p.length-1;i>=0;i--){ const q=p[i]; while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0) up.pop(); up.push(q); }
+  up.pop(); lo.pop(); return lo.concat(up); }
+const circ=(u,v,r,n=72)=>{ const a=[]; for(let i=0;i<n;i++){ const t=i/n*Math.PI*2; a.push([u+r*Math.cos(t), v+r*Math.sin(t)]); } return a; };
+const pHull=(list,extra)=>hull(list.flatMap(p=>circ(p.z,p.y,p.r+extra)));
+function toShape(poly){ const s=new THREE.Shape(); poly.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; }
+function toPath(poly){ const s=new THREE.Path(); poly.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1])); s.closePath(); return s; }
+function clipAx(poly,ax,cut,below){ const ins=p=>below?p[ax]<=cut:p[ax]>=cut; const out=[];
+  for(let i=0;i<poly.length;i++){ const a=poly[i], b=poly[(i+1)%poly.length]; const ia=ins(a), ib=ins(b); if(ia) out.push(a);
+    if(ia!==ib){ const t=(cut-a[ax])/(b[ax]-a[ax]); const q=[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; q[ax]=cut; out.push(q); } }
+  return out; }
+function gearShape(r,n,d,holeR){ const s=new THREE.Shape(); const st=Math.PI*2/n; let first=true;
+  for(let i=0;i<n;i++){ const a=i*st; for(const [rr,aa] of [[r-d,a],[r,a+st*.22],[r,a+st*.48],[r-d,a+st*.7]]){ const x=rr*Math.cos(aa), y=rr*Math.sin(aa); if(first){ s.moveTo(x,y); first=false; } else s.lineTo(x,y); } }
+  s.closePath(); if(holeR){ const h=new THREE.Path(); h.absarc(0,0,holeR,0,Math.PI*2,true); s.holes.push(h); } return s; }
+function discShape(r,holeR,holes=[]){ const s=new THREE.Shape(); s.absarc(0,0,r,0,Math.PI*2,false); if(holeR){ const h=new THREE.Path(); h.absarc(0,0,holeR,0,Math.PI*2,true); s.holes.push(h);} for(const [u,v,hr] of holes){ const h=new THREE.Path(); h.absarc(u,v,hr,0,Math.PI*2,true); s.holes.push(h);} return s; }
+function roundRect(cu,cv,w,h,r){ const s=new THREE.Shape(); const x=cu-w/2,y=cv-h/2; s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.quadraticCurveTo(x+w,y,x+w,y+r); s.lineTo(x+w,y+h-r); s.quadraticCurveTo(x+w,y+h,x+w-r,y+h); s.lineTo(x+r,y+h); s.quadraticCurveTo(x,y+h,x,y+h-r); s.lineTo(x,y+r); s.quadraticCurveTo(x,y,x+r,y); return s; }
+function tube(pts,r,seg=64,rs=12){ const c=new THREE.CatmullRomCurve3(pts.map(p=>V3(...p)),false,'centripetal'); return new THREE.TubeGeometry(c,seg,r,rs,false); }
+function align(obj, from, dir){ obj.position.copy(from); obj.quaternion.setFromUnitVectors(V3(0,1,0), dir.clone().normalize()); return obj; }
+class Helix extends THREE.Curve{ constructor(r,h,t){ super(); this.r=r; this.h=h; this.t=t; } getPoint(t,o=new THREE.Vector3()){ const a=t*this.t*Math.PI*2; return o.set(this.r*Math.cos(a), t*this.h, this.r*Math.sin(a)); } }
+function beltGeo(list,x0,x1,th=5){ const s=toShape(pHull(list,th)); s.holes.push(toPath(pHull(list,.3))); return exX(s,x0,x1,0,8); }
+function vpulley(piv,m,x0,x1,r){ add(piv, cylXs(r-2,x0,x1,48), m('steel')); for(const x of [x0,x1]) add(piv, cylX(r+1.5,1.6,48), m('steel'), [x,0,0]); }
+
+/* общие геометрии */
+const springGeo = new THREE.TubeGeometry(new Helix(10,30,6),140,1.5,6,false);
+const lobeGeo = (()=>{ const pts=[]; for(let i=0;i<72;i++){ const a=i/72*Math.PI*2; const r=17+7.3*Math.pow(Math.max(0,Math.cos(a)),2.2); pts.push([r*Math.cos(a), r*Math.sin(a)]); } return exX(toShape(pts),-7,7); })();
+const camGearGeo = exX(gearShape(CAMZ+1.6,34,3.2,0),-5,5);
+const VT = 11.4; // наклон клапанов к оси цилиндра, ° ≈
+const valveDir = side => V3(0,Math.cos(VT*deg),side*Math.sin(VT*deg));
+
+/* ============ СПИСОК УЗЛОВ ============ */
+const GROUPS = {
+  block:{name:'Блок цилиндров и КШМ', color:'#7d8791'},
+  head:{name:'ГБЦ и клапанный механизм', color:'#9fb4c7'},
+  timing:{name:'Привод ГРМ', color:'#c95a16'},
+  lube:{name:'Система смазки', color:'#c9a227'},
+  cool:{name:'Система охлаждения', color:'#3d8fd1'},
+  intake:{name:'Впуск и подача топлива', color:'#5aa469'},
+  exhaust:{name:'Выпуск', color:'#9b5d43'},
+  ign:{name:'Зажигание и датчики', color:'#b0479a'},
+  acc:{name:'Навесное оборудование', color:'#6c6fc4'}
+};
+const STAGES = ['Навесное','Крышки, поддон','Привод ГРМ','ГБЦ, распредвалы','Клапаны, поршни','Коленвал'];
+const STAGE_FULL = ['Снятие навесного оборудования','Крышки, поддон, шкив КВ, ведущий диск','Снятие привода ГРМ','Снятие ГБЦ и распредвалов','Клапаны, поршни, шатуны','Коленвал и крышки опор'];
+
+const spinners = [];
+const spin = (obj, ratio)=>spinners.push({obj, ratio});
+const kin = { pistons:[], rods:[] };
+
+/* ============ ДЕТАЛИ ============ */
+const DEFS = [
+/* ---------- Блок и КШМ ---------- */
+{ id:'block', g:'block', name:'Блок цилиндров', code:'11401-xxxxx', qty:'1', mat:'Чугун', src:'стр. 104–112', xray:true,
+  purpose:'Несущая основа двигателя: шесть цилиндров в ряд без гильз, рубашка охлаждения, масляная магистраль и семь коренных опор. Метки размерных групп цилиндров выбиты вдоль кромки плоскости разъёма.',
+  specs:[['Диаметр цилиндра','75,000 мм (3 размерные группы; цил. 1 и 6 — 74,990–75,020, цил. 2–5 — 75,000–75,030)'],['Коренных опор','7, крышки по 2 болта, 60 Н·м'],['Коробление плоскости','не более 0,05 мм'],['Пробка слива ОЖ из блока','30 Н·м'],['Шаг цилиндров','≈84 мм (в руководстве нет)']],
+  service:'Цилиндры измеряют в трёх поясах: 10 мм от верха, в середине и 10 мм от низа. Ремонтный размер поршней +0,50 мм.',
+  moves:[], b:(g,m)=>{
+    add(g, exX(toShape([[-110,-60],[110,-60],[116,8],[103,48],[97,DECK],[-97,DECK],[-103,48],[-116,8]]),-BF,BF,2), m('iron'));
+    const bore=cylY(37.5,1,48); for(let i=1;i<=6;i++) add(g,bore,m('bore'),[CX(i),DECK+.5,0]);
+    const rib=box(7,140,8); for(let j=0;j<7;j++) for(const s of [-1,1]) add(g,rib,m('iron'),[JX(j)*.97,120,s*101]);
+    add(g, box(8,270,240), m('iron'), [-259,70,0]);
+    add(g, cylZ(28,14), m('iron'), [42,48,108]);
+  }},
+{ id:'frontCase', g:'block', name:'Корпус ремня привода ГРМ (передний)', code:'11301-xxxxx ≈', qty:'1', mat:'Алюминиевый сплав', src:'стр. 68, 106 (поз. 26)',
+  purpose:'Литой корпус на переднем торце блока. В нём стоит передний сальник коленвала, к нему крепятся водяной насос и задние части крышек ремня ГРМ.',
+  specs:[['Крепление','4 болта: M8 19 Н·м, M10 25 Н·м'],['Уплотнение','прокладка']],
+  service:'Снимается после ремня ГРМ, помпы и масляного насоса.',
+  moves:[[2,[90,0,0]]], b:(g,m)=>{
+    const poly=hull([...circ(0,0,46),...circ(AP.wp.z,AP.wp.y,46),...circ(PL.oil.z,PL.oil.y,40),...circ(PL.idler.z,PL.idler.y,30),...circ(60,150,30),...circ(-110,-30,20),...circ(100,-30,20)]);
+    const s=toShape(poly); const h=new THREE.Path(); h.absarc(0,0,20,0,Math.PI*2,true); s.holes.push(h);
+    add(g, exX(s,BF,262,0,12), m('aluDark'));
+  }},
+{ id:'mainCaps', g:'block', name:'Крышки коренных подшипников', code:'в комплекте с блоком', qty:'7', mat:'Чугун', src:'стр. 109, 119–120',
+  purpose:'Держат коленвал в постелях блока. Пронумерованы 1–7 от передней, стрелка смотрит вперёд. Упорные полукольца стоят на 4-й опоре.',
+  specs:[['Количество','7, по 2 болта'],['Момент затяжки','60 Н·м'],['Ширина вкладыша','22,2 мм (№1), 19,2 мм (остальные)'],['Диаметр постели','59,026–59,044 мм (3 группы)']],
+  service:'Крышки не переставляют местами. Болты затягивают от центра к краям в несколько проходов.',
+  moves:[[5,[0,-140,0]]], b:(g,m)=>{
+    for(let j=0;j<7;j++){ const x=Math.max(-238,Math.min(238,JX(j))); add(g,box(24,38,100),m('iron'),[x,-38,0]); for(const s of [-1,1]) add(g,cylY(6,10,12),m('steel'),[x,-60,s*38]); }
+  }},
+{ id:'crank', g:'block', name:'Коленчатый вал', code:'13401-xxxxx', qty:'1', mat:'Сталь', src:'стр. 109–117',
+  purpose:'Преобразует движение поршней во вращение. Спереди на нём стоят зубчатый шкив ГРМ и демпферный шкив навесного, сзади ведущий диск АКПП.',
+  specs:[['Ход поршня','75 мм (радиус 37,5)'],['Коренные шейки','7 × ≈55 мм (54,970–55,000)'],['Шатунные шейки','6 × 43,985–44,000 мм'],['Осевой зазор','0,020–0,220 мм (предел 0,300)'],['Биение','не более 0,06 мм'],['Порядок работы','1-5-3-6-2-4 (типовой для Toyota R6, в руководстве не приведён)']],
+  service:'Ремонтный размер шатунных шеек −0,25 мм (43,745–43,755). Болт шкива КВ затягивают моментом 220 Н·м.',
+  moves:[[5,[0,-330,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); g.add(piv); spin(piv,1);
+    const st=m('steel'), dk=m('darkSteel');
+    const jg=cylX(27.5,20); for(let j=0;j<7;j++) add(piv,jg,st,[JX(j),0,0]);
+    const pg=cylX(22,22); const web=exX(toShape(hull(circ(0,R,27).concat(circ(0,0,31)))),-9,9);
+    const cwS=new THREE.Shape(); cwS.moveTo(0,0); cwS.absarc(0,0,64,205*deg,335*deg,false); cwS.lineTo(0,0); const cw=exX(cwS,-9,9);
+    for(let i=1;i<=6;i++){ const ph=-TDC[i]*deg; add(piv,pg,st,[CX(i),R*Math.cos(ph),R*Math.sin(ph)]);
+      for(const s of [-1,1]){ const wg=new THREE.Group(); wg.position.x=CX(i)+s*20; wg.rotation.x=ph; piv.add(wg); add(wg,web,dk); add(wg,cw,dk); } }
+    add(piv, cylXs(18,262,356), st); add(piv, cylXs(42,-272,-262), st);
+  }},
+{ id:'pistons', g:'block', name:'Поршни с кольцами и пальцами', code:'13101-xxxxx', qty:'6', mat:'Алюминиевый сплав', src:'стр. 113–118',
+  purpose:'Воспринимают давление газов. На днище есть четыре выборки под клапаны и метка «перед». Палец запрессован в шатун без стопорных колец.',
+  specs:[['Диаметр (23 мм от днища)','74,955–74,985 мм (3 группы)'],['Зазор в цилиндре','0,025–0,055 мм'],['Кольца','2 компрессионных («1N», «2N») + маслосъёмное'],['Зазор в замке','верхнее 0,25–0,46; второе 0,15–0,39; маслосъёмное 0,20–0,45 мм'],['Степень сжатия','9,6 : 1']],
+  service:'Компрессия: номинал 13,0, минимум 10,0 кгс/см², разница между цилиндрами не более 1,0. Замки колец разносят по схеме из руководства.',
+  moves:[[4,[0,230,0]]], b:(g,m)=>{
+    const body=cylY(37.3,48,48), groove=cylY(37.45,1.6,48), pin=cylX(10,62,20), crown=cylY(37.3,2,48), relief=cylY(12,1.2,24);
+    for(let i=1;i<=6;i++){ const p=new THREE.Group(); p.position.x=CX(i); g.add(p);
+      add(p,body,m('alu'),[0,5,0]); add(p,crown,m('aluDark'),[0,29.5,0]); for(const y of [24,19.5,14]) add(p,groove,m('darkSteel'),[0,y,0]); add(p,pin,m('steel'));
+      for(const dx of [-15,15]) for(const s of [-1,1]) add(p,relief,m('bore'),[dx,30.4,s*16]);
+      kin.pistons[i]=p; }
+  }},
+{ id:'rods', g:'block', name:'Шатуны с вкладышами', code:'13201-xxxxx', qty:'6', mat:'Кованая сталь', src:'стр. 104–106, 120',
+  purpose:'Соединяют поршень с шатунной шейкой. Нижняя головка разъёмная, крышка крепится двумя болтами.',
+  specs:[['Отверстие нижней головки','47,000–47,024 мм'],['Толщина вкладыша','1,488–1,500 мм'],['Масляный зазор','0,016–0,047 мм (предел 0,08)'],['Момент крышки','50 Н·м'],['Межцентровое','≈133 мм (в руководстве нет)']],
+  service:'Крышки шатунов не путают. Метки на крышке и шатуне должны совпадать.',
+  moves:[[4,[0,230,0]]], b:(g,m)=>{
+    const big=cylX(28,20), beam=box(16,LROD-48,11), small=cylX(14,18), bolt=cylY(4,20,10);
+    for(let i=1;i<=6;i++){ const r=new THREE.Group(); g.add(r);
+      add(r,big,m('steel')); add(r,beam,m('steel'),[0,LROD/2,0]); add(r,small,m('steel'),[0,LROD,0]); for(const s of [-1,1]) add(r,bolt,m('darkSteel'),[0,-15,s*22]);
+      kin.rods[i]=r; }
+  }},
+{ id:'driveplate', g:'block', name:'Ведущий диск АКПП с зубчатым венцом', code:'32101-xxxxx ≈', qty:'1', mat:'Сталь', src:'стр. 68; фото',
+  purpose:'Тонкий штампованный диск, через который коленвал вращает гидротрансформатор A42DE. На ободе стоит зубчатый венец для стартера. Маховика с АКПП нет.',
+  specs:[['Крепление к КВ','6 болтов (по фото)'],['Отверстия облегчения','8 по окружности (по фото)'],['Крепление к гидротрансформатору','болты через отверстия по периметру']],
+  service:'Трещины вокруг болтов крепления дают стук на холостых. Зубья венца изнашиваются в зоне остановки двигателя.',
+  moves:[[1,[-240,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); g.add(piv); spin(piv,1);
+    const holes=[]; for(let k=0;k<8;k++){ const a=k*45*deg+22.5*deg; holes.push([92*Math.cos(a),92*Math.sin(a),17]); }
+    add(piv, exX(discShape(140,14,holes),-282,-278,0,48), m('darkSteel'));
+    add(piv, exX(gearShape(147,118,4,137),-286,-276,0,8), m('steel'));
+    add(piv, cylXs(36,-286,-276), m('darkSteel'));
+  }},
+/* ---------- ГБЦ ---------- */
+{ id:'headGasket', g:'head', name:'Прокладка ГБЦ', code:'11115-xxxxx', qty:'1', mat:'Металл', src:'стр. 62, 94 (поз. 19)',
+  purpose:'Уплотняет стык блока и головки: камеры сгорания, каналы охлаждающей жидкости и масла.',
+  specs:[['Отверстий под цилиндры','6'],['Болтов ГБЦ','14'],['Момент болтов ГБЦ','64–65 Н·м, порядок от центра']],
+  service:'Признаки пробоя: газы в расширительном бачке, эмульсия в масле, перегрев. Ставится только новая.',
+  moves:[[3,[0,300,0]]], b:(g,m)=>{
+    const s=toShape([[-258,-100],[258,-100],[258,100],[-258,100]]);
+    for(let i=1;i<=6;i++){ const h=new THREE.Path(); h.absarc(CX(i),0,38.5,0,Math.PI*2,true); s.holes.push(h); }
+    add(g, exY(s,DECK,DECK+2.6), m('gasket'));
+  }},
+{ id:'head', g:'head', name:'Головка блока цилиндров (с нижним впускным коллектором)', code:'11101-xxxxx', qty:'1', mat:'Алюминиевый сплав', src:'стр. 61–65, 94, 99–104', xray:true,
+  purpose:'В ГБЦ стоят 24 клапана, стаканчатые толкатели и два распредвала, связанные шестернями. Нижняя часть впускного коллектора отлита заодно с головкой (руководство называет узел «головка блока цилиндров и впускной коллектор»). Спереди в торце есть посадочное отверстие трамблера, сзади задний патрубок охлаждения.',
+  specs:[['Схема','DOHC, 4 клапана на цилиндр'],['Коробление','блок 0,2 / впуск 0,2 / выпуск 0,3 мм'],['Болты','14 шт., резьба 8,7–8,8 мм, 64–65 Н·м'],['Направляющие клапанов','отверстие 6,010–6,030; выступание 8,2–8,6 мм'],['Высота','≈138 мм (в руководстве нет)']],
+  service:'Болты снимают в обратном порядке, от краёв к центру, за несколько проходов. При неправильном порядке головку может повести.',
+  moves:[[3,[0,430,0]]], b:(g,m)=>{
+    add(g, exX(toShape([[-100,202],[100,202],[100,250],[96,340],[80,340],[80,300],[-80,300],[-80,340],[-96,340],[-100,250]]),-258,258,1.5), m('alu'));
+    for(const x of [-255,255]) add(g, box(6,40,160), m('alu'), [x,320,0]);
+    for(let i=1;i<=6;i++){ add(g,box(52,46,14),m('alu'),[CX(i),262,104]); add(g,box(46,38,10),m('alu'),[CX(i),255,-103]); add(g,cylY(12,36,24),m('aluDark'),[CX(i),318,0]); }
+    add(g, cylX(22,6,32), m('aluDark'), [259,CAMY,CAMZ]);
+    add(g, box(10,30,40), m('aluDark'), [-262,290,40]);
+  }},
+{ id:'camEx', g:'head', name:'Распредвал №2 выпускной (ведущий, с ножничной шестернёй)', code:'13502-xxxxx', qty:'1', mat:'Чугун', src:'стр. 62–65, 94, 102–103',
+  purpose:'Ведущий вал головки. Его вращает ремень ГРМ через зубчатый шкив на переднем конце, а он через пару шестерён вращает впускной вал. На валу стоит разрезная вспомогательная шестерня с пластинчатой пружиной: она выбирает зазор в зацеплении. Спереди вал уплотнён сальником в крышке подшипника №1.',
+  specs:[['Высота кулачка','41,360–41,460 мм (мин. 41,21)'],['Опорные шейки','26,959–26,975 мм'],['Масляный зазор','0,025–0,062 мм'],['Осевой люфт','0,045–0,100 мм'],['Крышки подшипников','15 Н·м'],['Шкив распредвала','48 Н·м']],
+  service:'При снятии шестерни фиксируют технологическим болтом M6×1,0 длиной 16–20 мм. Вал снимают строго горизонтально, иначе его можно сломать.',
+  moves:[[3,[0,720,-40]]], b:(g,m)=>buildCam(g,m,-1) },
+{ id:'camIn', g:'head', name:'Распредвал №1 впускной (привод трамблера)', code:'13501-xxxxx', qty:'1', mat:'Чугун', src:'стр. 62–65, 94, 210',
+  purpose:'Открывает впускные клапаны. Вращается от выпускного вала через шестерни в обратную сторону. На переднем торце есть паз, в который входит муфта распределителя зажигания.',
+  specs:[['Высота кулачка','41,210–41,310 мм (мин. 41,06)'],['Опорные шейки','26,959–26,975 мм'],['Биение','не более 0,04 мм'],['Установка','метки шестерён совмещают с меткой выпускного вала']],
+  service:'При снятии кулачки 1-го цилиндра ставят вверх, а болты крышек отпускают в порядке №2, №7, №3, №5, затем №4 и №6.',
+  moves:[[3,[0,720,40]]], b:(g,m)=>buildCam(g,m,1) },
+{ id:'camCaps', g:'head', name:'Крышки подшипников распредвалов', code:'в комплекте с ГБЦ', qty:'14', mat:'Алюминиевый сплав', src:'стр. 63–65, 94',
+  purpose:'Держат распредвалы в постелях головки. По 7 на каждый вал, на них нанесены номер и стрелка вперёд. Передняя крышка выпускного вала одновременно служит корпусом сальника.',
+  specs:[['Количество','7 + 7'],['Момент затяжки','15 Н·м'],['Крышка №1 (выпуск)','на герметике']],
+  service:'Болты отпускают и затягивают постепенно, в несколько проходов, чтобы нажим клапанных пружин не сломал вал.',
+  moves:[[3,[0,640,0]]], b:(g,m)=>{
+    for(let j=0;j<7;j++) for(const s of [-1,1]){ const x=Math.max(-240,Math.min(240,JX(j))); add(g,box(20,16,42),m('aluDark'),[x,CAMY+8,s*CAMZ]); for(const d of [-15,15]) add(g,cylY(4.5,6,10),m('steel'),[x,CAMY+18,s*CAMZ+d]); }
+  }},
+{ id:'lifters', g:'head', name:'Толкатели с регулировочными шайбами', code:'13751-xxxxx', qty:'24', mat:'Сталь', src:'стр. 53, 103–104',
+  purpose:'Стаканчатые толкатели передают усилие кулачка на клапан. Тепловой зазор задаётся шайбой в проточке толкателя. Гидрокомпенсаторов нет.',
+  specs:[['Диаметр толкателя','27,975–27,985 мм'],['Зазор впуск (холодный)','0,15–0,25 мм'],['Зазор выпуск (холодный)','0,25–0,35 мм'],['Шайбы','27 размеров, 2,00–3,30 мм с шагом 0,05']],
+  service:'Новая шайба: впуск N = T + (A − 0,20), выпуск N = T + (A − 0,30), где T — толщина снятой шайбы, A — замеренный зазор.',
+  moves:[[3,[0,430,0]],[4,[0,150,0]]], b:(g,m)=>{
+    const lg=cylY(14,22,28), sh=cylY(12.5,3,24);
+    for(const side of [-1,1]) for(let i=1;i<=6;i++) for(const dx of [-15,15]){ const grp=new THREE.Group(); align(grp,V3(CX(i)+dx,206,side*16),valveDir(side)); g.add(grp); add(grp,lg,m('steel'),[0,87,0]); add(grp,sh,m('darkSteel'),[0,97.5,0]); }
+  }},
+{ id:'valvesIn', g:'head', name:'Впускные клапаны с пружинами', code:'13711-xxxxx', qty:'12', mat:'Жаропрочная сталь', src:'стр. 100–102',
+  purpose:'Открывают впускные каналы, по два на цилиндр.',
+  specs:[['Длина','93,1–93,7 мм (мин. 93,00)'],['Диаметр стержня','5,970–5,985 мм'],['Угол фаски','44,5°'],['Свободная длина пружины','38,40 мм'],['Диаметр тарелки','≈27 мм (в руководстве нет)']],
+  service:'Седло обрабатывают фрезами 60°/30°/45°, ширина контакта 1,0–1,4 мм. Маслосъёмные колпачки меняют вместе с притиркой.',
+  moves:[[3,[0,430,0]],[4,[0,170,110]]], b:(g,m)=>buildValves(g,m,1) },
+{ id:'valvesEx', g:'head', name:'Выпускные клапаны с пружинами', code:'13715-xxxxx', qty:'12', mat:'Жаропрочная сталь', src:'стр. 100–102',
+  purpose:'Выпускают отработавшие газы в коллектор. Работают в самом горячем месте двигателя.',
+  specs:[['Длина','93,0–93,6 мм (мин. 92,90)'],['Диаметр стержня','5,965–5,980 мм'],['Зазор стержень–направляющая','0,030–0,065 мм'],['Диаметр тарелки','≈24 мм (в руководстве нет)']],
+  service:'Седло обрабатывают фрезами 75°/30°/45°. При уменьшенном зазоре клапаны прогорают.',
+  moves:[[3,[0,430,0]],[4,[0,170,-110]]], b:(g,m)=>buildValves(g,m,-1) },
+{ id:'headCover', g:'head', name:'Крышка ГБЦ с маслозаливной крышкой', code:'11201-xxxxx', qty:'1', mat:'Алюминиевый сплав', src:'стр. 53, 62, 94 (поз. 1–6)', xray:true,
+  purpose:'Закрывает распредвалы. По центру проходят шесть свечных колодцев с уплотнениями. Маслозаливная крышка стоит на левой половине (сторона впуска) между 1-м и 2-м цилиндрами. Сбоку отлита надпись TOYOTA.',
+  specs:[['Крепление','гайки 7 Н·м'],['Уплотнения','прокладка по периметру + 6 колец колодцев'],['Герметик','в зоне передней и задней полукруглых крышек']],
+  service:'Перед установкой удаляют старый герметик и наносят новый в указанных местах. Течь через кольца колодцев даёт масло на наконечниках ВВ-проводов.',
+  moves:[[1,[0,950,0]]], b:(g,m)=>{
+    const s=new THREE.Shape(); s.moveTo(-96,340); s.lineTo(96,340); s.lineTo(96,356); s.quadraticCurveTo(94,386,72,390); s.lineTo(-72,390); s.quadraticCurveTo(-94,386,-96,356); s.closePath();
+    add(g, exX(s,-256,256,2), m('cover'));
+    for(let i=1;i<=6;i++) add(g, cylY(14,3,28), m('black'), [CX(i),390.6,0]);
+    for(const z of [-60,60]) add(g, box(470,4,5), m('cover'), [0,389,z]);
+    add(g, cylY(24,10,10), m('black'), [168,395,46]); add(g, cylY(18,6,32), m('black'), [168,402,46]);
+    add(g, cylY(7,16,16), m('red'), [-150,396,48]);
+  }},
+/* ---------- Привод ГРМ ---------- */
+{ id:'timingBelt', g:'timing', name:'Ремень ГРМ', code:'13568-xxxxx', qty:'1', mat:'Резина с кордом', src:'стр. 34, 57–59',
+  purpose:'Вращает выпускной распредвал и масляный насос. Обводит шкив КВ, шкив масляного насоса, натяжной ролик, шкив распредвала и обводной ролик.',
+  specs:[['Замена','каждые 100 000 км'],['Передаточное отношение','2 : 1 (КВ : распредвал)'],['Установка','поршень 1-го цилиндра в ВМТ такта сжатия, метка «0» на крышке №1']],
+  service:'Перед снятием ремня, который будет использован снова, на нём рисуют стрелку направления вращения и метки на шкивах. Коленвал проворачивают только по часовой стрелке.',
+  moves:[[2,[230,0,0]]], b:(g,m)=>{ add(g, beltGeo(Object.values(PL),XT0,XT1,4), m('rubber')); } },
+{ id:'camPulley', g:'timing', name:'Зубчатый шкив распредвала', code:'13523-xxxxx', qty:'1', mat:'Сталь', src:'стр. 58, 94 (поз. 35)',
+  purpose:'Стоит на переднем конце выпускного распредвала и фиксируется штифтом. Отверстие в шкиве совмещают с меткой на крышке подшипника распредвала.',
+  specs:[['Момент болта','47–48 Н·м'],['Зубьев','вдвое больше, чем на шкиве КВ']],
+  service:'При ослаблении болта шкив удерживают специнструментом за спицы.',
+  moves:[[2,[150,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); piv.position.set(0,PL.cam.y,PL.cam.z); g.add(piv); spin(piv,.5);
+    const s=gearShape(PL.cam.r,48,2.4,0); for(let k=0;k<5;k++){ const a=k*72*deg; const h=new THREE.Path(); h.absarc(31*Math.cos(a),31*Math.sin(a),11,0,Math.PI*2,true); s.holes.push(h); }
+    add(piv, exX(s,XT0+1,XT1-1,0,8), m('steel')); add(piv, cylXs(17,260,292), m('darkSteel'));
+  }},
+{ id:'crankTimingPulley', g:'timing', name:'Зубчатый шкив коленвала', code:'13521-xxxxx', qty:'1', mat:'Сталь', src:'стр. 57–58, 94 (поз. 23, 25)',
+  purpose:'Ведущий шкив ремня ГРМ на носке коленвала, ставится на шпонку фланцем внутрь. Перед ним стоит направляющая ремня.',
+  specs:[['Посадка','шпонка'],['Направляющие','со стороны блока и спереди']],
+  service:'После установки ремня коленвал проворачивают на два оборота и проверяют совпадение меток.',
+  moves:[[2,[150,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); g.add(piv); spin(piv,1);
+    add(piv, exX(gearShape(PL.crank.r,24,2.2,0),XT0+1,XT1-1,0,8), m('steel')); for(const x of [XT0,XT1]) add(piv, cylX(PL.crank.r+4,2), m('darkSteel'), [x,0,0]);
+  }},
+{ id:'tensioner', g:'timing', name:'Натяжной ролик с пружиной', code:'13505-xxxxx', qty:'1', mat:'Сталь', src:'стр. 57–59, 94 (поз. 24, 46)',
+  purpose:'Пружина прижимает ролик к ремню ГРМ. Ролик стоит справа вверху, если смотреть спереди (сторона впуска).',
+  specs:[['Момент болта','22 Н·м'],['Установка','отжать влево до упора, временно затянуть, после надевания ремня отпустить']],
+  service:'Ролик меняют вместе с ремнём при шуме или люфте подшипника.',
+  moves:[[2,[150,0,90]]], b:(g,m)=>{
+    const piv=new THREE.Group(); piv.position.set(0,PL.tens.y,PL.tens.z); g.add(piv); spin(piv,PL.crank.r/PL.tens.r);
+    add(piv, cylX(PL.tens.r,22), m('steel'), [275,0,0]); add(piv, cylX(10,26), m('darkSteel'), [275,0,0]);
+    add(g, box(6,60,26), m('darkSteel'), [262,PL.tens.y-28,PL.tens.z+6]);
+    add(g, tube([[262,PL.tens.y-50,PL.tens.z+12],[262,PL.tens.y-90,PL.tens.z+24]],4,12,8), m('steel'));
+  }},
+{ id:'idler', g:'timing', name:'Промежуточный (обводной) ролик ГРМ', code:'13503-xxxxx', qty:'1', mat:'Сталь', src:'стр. 57–58, 94 (поз. 21)',
+  purpose:'Задаёт ход ремня на левой ветви, если смотреть спереди (сторона выпуска).',
+  specs:[['Момент болта','36–37 Н·м']],
+  service:'Меняется комплектом с ремнём ГРМ.',
+  moves:[[2,[150,0,-90]]], b:(g,m)=>{
+    const piv=new THREE.Group(); piv.position.set(0,PL.idler.y,PL.idler.z); g.add(piv); spin(piv,PL.crank.r/PL.idler.r);
+    add(piv, cylX(PL.idler.r,22), m('steel'), [275,0,0]); add(piv, cylX(9,26), m('darkSteel'), [275,0,0]);
+  }},
+{ id:'timingCoverU', g:'timing', name:'Крышка ремня ГРМ №2 (верхняя, оребрённая)', code:'11303-xxxxx', qty:'1', mat:'Пластмасса', src:'стр. 59 (поз. 16), 94 (поз. 29), 210', xray:true,
+  purpose:'Оребрённая крышка закрывает шкив распредвала. Слева от неё (сторона впуска) из торца ГБЦ выходит распределитель зажигания.',
+  specs:[['Крепление','болты 6 Н·м'],['Уплотнение','прокладка']],
+  service:'Снимается первой при замене ремня ГРМ.',
+  moves:[[1,[260,60,0]]], b:(g,m)=>{
+    let poly=clipAx(pHull(Object.values(PL),12),1,262,false); poly=clipAx(poly,0,22,true);
+    add(g, exX(toShape(poly),258,298,2), m('black'));
+    for(let k=0;k<9;k++) add(g, box(3,4,60), m('black'), [299,284+k*11,-36]);
+  }},
+{ id:'timingCoverL', g:'timing', name:'Крышка ремня ГРМ №1 (нижняя)', code:'11302-xxxxx', qty:'1', mat:'Пластмасса / сталь', src:'стр. 57–59 (поз. 19), 94 (поз. 28)', xray:true,
+  purpose:'Закрывает нижнюю часть привода: шкив КВ, шкив масляного насоса и ролики. На ней нанесена метка «0» для установки ВМТ по канавке шкива коленвала.',
+  specs:[['Крепление','4 болта'],['Метки','шкала опережения 0–10°']],
+  service:'Снимается после демпферного шкива коленвала.',
+  moves:[[1,[260,-40,0]]], b:(g,m)=>{ add(g, exX(toShape(clipAx(pHull(Object.values(PL),12),1,262,true)),258,298,2), m('black')); } },
+/* ---------- Смазка ---------- */
+{ id:'oilPump', g:'lube', name:'Масляный насос с зубчатым шкивом', code:'15100-xxxxx', qty:'1', mat:'Алюминиевый корпус', src:'стр. 57–58, 68, 122, 126–127',
+  purpose:'Роторный (трохоидный) насос с редукционным клапаном. Вынесен из картера: стоит спереди справа от коленвала (если смотреть спереди) и вращается ремнём ГРМ через свой зубчатый шкив.',
+  specs:[['Тип','роторный, с редукционным клапаном'],['Давление масла','0,5 кгс/см² на ХХ; 3,2–4,5 при 5600 об/мин'],['Зазоры ротора','корпус 0,10–0,16; вершины 0,04–0,16; торец 0,03–0,09 мм'],['Гайка шкива','26–27 Н·м']],
+  service:'Чтобы снять насос, сначала снимают ремень ГРМ, компрессор кондиционера и его кронштейн. На холодном пуске с загустевшим маслом нагрузка на ремень ГРМ резко растёт.',
+  moves:[[2,[150,-60,60]]], b:(g,m)=>{
+    add(g, exX(discShape(40),255,264), m('aluDark')).position.set(0,PL.oil.y,PL.oil.z);
+    add(g, box(9,50,40), m('aluDark'), [259,PL.oil.y-40,PL.oil.z+10]);
+    const piv=new THREE.Group(); piv.position.set(0,PL.oil.y,PL.oil.z); g.add(piv); spin(piv,PL.crank.r/PL.oil.r);
+    add(piv, exX(gearShape(PL.oil.r,26,2.2,0),XT0+1,XT1-1,0,8), m('steel')); add(piv, cylXs(9,260,292), m('darkSteel'));
+  }},
+{ id:'oilPan', g:'lube', name:'Масляный поддон', code:'12101-xxxxx', qty:'1', mat:'Штампованная сталь', src:'стр. 35, 106, 123; фото', xray:true,
+  purpose:'Цельный стальной поддон. Глубокий маслосборник стоит в передней части, под ним сливная пробка. Длинная задняя часть мелкая и оребрённая. Чтобы снять поддон на автомобиле, демонтируют переднюю поперечину.',
+  specs:[['Масло с фильтром','4,1 л (без фильтра 3,9 л)'],['Масло','API SH и выше, 10W-30 / 5W-30'],['Крепление','22 болта, 6 Н·м'],['Сливная пробка','30 Н·м']],
+  service:'Перед установкой наносят герметик по контуру фланца. Сливную шайбу меняют при каждой замене масла.',
+  moves:[[1,[0,-430,0]]], b:(g,m)=>{
+    add(g, exX(toShape([[-112,-60],[112,-60],[109,-70],[-109,-70]]),-255,250), m('black'));
+    add(g, exX(toShape([[-106,-70],[106,-70],[98,-112],[-98,-112]]),-255,250,2), m('black'));
+    add(g, exX(toShape([[-98,-110],[98,-110],[90,-190],[-90,-190]]),20,245,3), m('black'));
+    for(let k=0;k<4;k++) add(g, box(250,3,4), m('black'), [-120,-113,-60+k*40]);
+    add(g, cylY(9,8,6), m('steel'), [150,-193,40]);
+  }},
+{ id:'strainer', g:'lube', name:'Маслоприёмник с сеткой', code:'15104-xxxxx', qty:'1', mat:'Сталь', src:'стр. 106 (поз. 22), 123',
+  purpose:'Забирает масло из переднего маслосборника и подаёт его к выносному насосу.',
+  specs:[['Положение','в переднем глубоком отсеке поддона'],['Уплотнение','прокладка фланца']],
+  service:'Забитая сетка (шлам, герметик) приводит к падению давления на оборотах.',
+  moves:[[2,[0,-200,-220]]], b:(g,m)=>{
+    add(g, cylY(45,10,40), m('steel'), [130,-170,0]);
+    add(g, tube([[130,-164,0],[130,-110,20],[210,-65,50],[252,20,70]],8,48,10), m('steel'));
+  }},
+{ id:'oilFilter', g:'lube', name:'Масляный фильтр', code:'90915-xxxxx', qty:'1', mat:'Стальной корпус', src:'стр. 35, 68 (поз. 13); фото',
+  purpose:'Полнопоточный навинчиваемый фильтр. Стоит на левой стороне блока (сторона впуска), примерно под 3-м цилиндром, и смотрит наружу и немного вниз.',
+  specs:[['Затяжка','рукой на 3/4 оборота после касания'],['Замена','при каждой замене масла']],
+  service:'Перед установкой уплотнительное кольцо смазывают чистым маслом.',
+  moves:[[0,[0,-60,240]]], b:(g,m)=>{
+    const grp=new THREE.Group(); align(grp,V3(42,48,114),V3(0,-.25,1)); g.add(grp);
+    add(grp, cylY(36,6,40), m('darkSteel'), [0,3,0]); add(grp, cylY(38,82,40), m('white'), [0,47,0]); add(grp, cylY(33,3,40), m('white'), [0,89,0]);
+  }},
+{ id:'dipstick', g:'lube', name:'Щуп уровня масла с направляющей', code:'15301-xxxxx', qty:'1', mat:'Сталь', src:'стр. 62 (поз. 21), 68 (поз. 18); фото',
+  purpose:'Направляющая выходит из блока на левой стороне (сторона впуска) и поднимается между патрубками впускного коллектора к генератору. Крепится к стойке коллектора.',
+  specs:[['Метки','L и F'],['Проверка','на прогретом моторе через несколько минут после остановки']],
+  service:'При снятии впускного коллектора отворачивают стойки вместе с направляющей щупа.',
+  moves:[[0,[0,380,120]]], b:(g,m)=>{
+    add(g, tube([[150,-20,110],[160,80,118],[168,170,126],[170,240,132]],5,48,10), m('steel'));
+    add(g, new THREE.TorusGeometry(12,3.2,10,28), m('yellow'), [170,258,132],[0,Math.PI/2,0]);
+  }},
+{ id:'oilPressure', g:'lube', name:'Датчик давления масла', code:'83530-xxxxx', qty:'1', mat:'Сталь', src:'стр. 68 (поз. 14), 121',
+  purpose:'Включает лампу при падении давления масла. Стоит низко на блоке, под генератором и чуть позади него.',
+  specs:[['Установка','на герметике, 14 Н·м']],
+  service:'Подтекающий датчик меняют. Резьбу обязательно уплотняют герметиком.',
+  moves:[[0,[60,-30,200]]], b:(g,m)=>{ add(g, cylZ(11,8,6), m('steel'), [150,100,110]); add(g, cylZ(9,22,20), m('steel'), [150,100,125]); add(g, box(10,10,10), m('black'), [150,100,140]); } },
+/* ---------- Охлаждение ---------- */
+{ id:'waterPump', g:'cool', name:'Насос охлаждающей жидкости (помпа)', code:'16100-xxxxx', qty:'1', mat:'Алюминиевый корпус', src:'стр. 68, 106 (поз. 25), 128',
+  purpose:'Крепится к переднему корпусу ремня ГРМ шестью болтами, выше и левее коленвала, если смотреть спереди (сторона выпуска). На его фланец ставятся шкив, вискомуфта и крыльчатка вентилятора.',
+  specs:[['Крепление','6 болтов: M6 9 Н·м, M8 13/19 Н·м'],['Привод','ремни генератора и ГУР'],['ОЖ в системе','6,5 л']],
+  service:'Чтобы снять помпу, снимают ремень ГРМ, насос ГУР и его кронштейн.',
+  moves:[[2,[120,60,-60]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,AP.wp.y,AP.wp.z); g.add(grp);
+    add(grp, cylXs(38,262,290), m('aluDark')); add(grp, cylXs(16,290,318), m('aluDark')); add(grp, box(20,30,40), m('aluDark'), [276,-38,-8]);
+  }},
+{ id:'wpPulley', g:'cool', name:'Шкив помпы (двухручьевой)', code:'16173-xxxxx', qty:'1', mat:'Сталь', src:'стр. 37, 59 (поз. 6)',
+  purpose:'По двум ручьям идут ремни генератора и насоса ГУР. Шкив передаёт вращение на вискомуфту вентилятора.',
+  specs:[['Ремни','генератора и ГУР'],['Крепление вентилятора','гайки 17 Н·м']],
+  service:'Биение шкива указывает на износ подшипника помпы.',
+  moves:[[0,[520,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); piv.position.set(0,AP.wp.y,AP.wp.z); g.add(piv); spin(piv,AP.crank.r/AP.wp.r);
+    vpulley(piv,m,XALT[0],XALT[1],AP.wp.r); vpulley(piv,m,XPS[0],XPS[1],AP.wp.r); add(piv, cylXs(22,316,352), m('darkSteel'));
+  }},
+{ id:'fanClutch', g:'cool', name:'Вискомуфта вентилятора', code:'16210-xxxxx', qty:'1', mat:'Алюминий', src:'стр. 59 (поз. 7); фото',
+  purpose:'Включает вентилятор в зависимости от температуры воздуха за радиатором.',
+  specs:[['Тип','термовязкостная, биметалл спереди']],
+  service:'Свободное вращение на горячем моторе или следы жидкости ведут к перегреву в пробках.',
+  moves:[[0,[700,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); piv.position.set(0,AP.wp.y,AP.wp.z); g.add(piv); spin(piv,AP.crank.r/AP.wp.r);
+    add(piv, cylXs(48,352,390), m('aluDark'));
+    for(let k=0;k<24;k++){ const fg=new THREE.Group(); fg.rotation.x=k*15*deg; piv.add(fg); add(fg, box(34,12,2.5), m('aluDark'), [372,52,0]); }
+    add(piv, cylX(18,3), m('steel'), [391,0,0]);
+  }},
+{ id:'fan', g:'cool', name:'Крыльчатка вентилятора', code:'16361-xxxxx', qty:'1', mat:'Пластмасса', src:'стр. 59; фото',
+  purpose:'Семилопастная крыльчатка на вискомуфте прокачивает воздух через радиатор.',
+  specs:[['Лопастей','7 (по фото)'],['Диаметр','≈380 мм']],
+  service:'Крыльчатку с трещинами меняют.',
+  moves:[[0,[820,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); piv.position.set(0,AP.wp.y,AP.wp.z); g.add(piv); spin(piv,AP.crank.r/AP.wp.r);
+    add(piv, exX(discShape(66,20),392,400,0,40), m('fan'));
+    const bl=exX(roundRect(0,0,70,135,26),-1.8,1.8);
+    for(let k=0;k<7;k++){ const bg=new THREE.Group(); bg.rotation.x=k*360/7*deg; piv.add(bg); const b=add(bg, bl, m('fan'), [398,122,0]); b.rotation.y=.45; }
+  }},
+{ id:'waterInlet', g:'cool', name:'Входной патрубок с термостатом', code:'16321-xxxxx', qty:'1', mat:'Алюминий', src:'стр. 68, 106 (поз. 27–29), 130',
+  purpose:'Термостат стоит на входе в помпу. Патрубок крепится двумя гайками и смотрит вниз, к нижнему шлангу радиатора.',
+  specs:[['Начало открытия','80–84 °C'],['Подъём клапана','8,0 мм'],['Крышка радиатора','0,75–1,05 бар'],['Гайки патрубка','6 Н·м']],
+  service:'Термостат ставят перепускным клапаном вверх. Если он заклинил открытым, мотор долго прогревается; если закрытым, перегревается.',
+  moves:[[0,[60,-80,-160]]], b:(g,m)=>{
+    add(g, cylY(24,24,32), m('aluDark'), [292,96,-125]); add(g, cylY(15,40,24), m('aluDark'), [292,64,-125]); add(g, cylY(19,3,24), m('brass'), [292,110,-125]);
+  }},
+{ id:'waterOutlet', g:'cool', name:'Выпускной патрубок ОЖ с датчиком температуры', code:'16341-xxxxx', qty:'1', mat:'Алюминий', src:'стр. 63, 94 (поз. 30, 33–34), 190',
+  purpose:'Отводит горячую жидкость из передней части ГБЦ к верхнему шлангу радиатора. Стоит слева вверху (сторона впуска), за генератором. В корпусе есть датчик температуры ОЖ для ЭБУ.',
+  specs:[['Перепускные трубки','№1–№3 вдоль ГБЦ'],['Датчик ЭБУ','THW, 0,2–1,0 В на прогретом']],
+  service:'Неисправный датчик THW даёт трудный пуск и переобогащение.',
+  moves:[[1,[200,60,80]]], b:(g,m)=>{
+    add(g, box(34,32,40), m('aluDark'), [268,290,90]); add(g, cylX(17,56), m('aluDark'), [312,292,94]); add(g, cylY(6,14,6), m('brass'), [262,312,96]);
+    add(g, tube([[250,300,90],[150,345,92],[0,345,92],[-200,345,92],[-262,320,60]],6,48,8), m('steel'));
+  }},
+/* ---------- Впуск ---------- */
+{ id:'intakeManifold', g:'intake', name:'Впускной коллектор с ресивером (верхняя часть)', code:'17101-xxxxx', qty:'1', mat:'Литой алюминий', src:'стр. 62 (поз. 34), 63, 68 (поз. 26); фото',
+  purpose:'Продольный ресивер идёт над левой стороной мотора (сторона впуска) почти на всю длину. Шесть длинных патрубков двумя группами по три опускаются петлёй к фланцу ГБЦ. Внизу коллектор подпирают две стойки.',
+  specs:[['Крепление к ГБЦ','4 гайки + болт, 18 Н·м'],['Стойки','2 шт., 18–19 Н·м'],['Измерение воздуха','по давлению (MAP), расходомера нет']],
+  service:'Подсосы через прокладку и вакуумные шланги дают плавающие обороты. Прокладку при снятии меняют.',
+  moves:[[0,[0,160,300]]], b:(g,m)=>{
+    add(g, box(510,46,12), m('alu'), [0,262,117]);
+    for(let i=1;i<=6;i++){ const x=CX(i); add(g, tube([[x,262,116],[x,232,145],[x,198,180],[x,190,212],[x,222,238],[x,285,240],[x,335,215],[x,362,185]],19,64,20), m('alu')); }
+    add(g, exX(roundRect(150,395,112,86,26),-240,216,3), m('alu'));
+    for(const x of [-84,84]) add(g, tube([[x,150,232],[x,60,160],[x,40,112]],6,16,8), m('aluDark'));
+  }},
+{ id:'throttle', g:'intake', name:'Дроссельный узел с датчиком положения', code:'22210-xxxxx', qty:'1', mat:'Алюминий', src:'стр. 181; фото',
+  purpose:'Дроссельная заслонка с тросовым приводом. Корпус стоит на внутренней стороне ресивера, обращённой к ГБЦ, и подогревается жидкостью по перепускным шлангам. Датчик положения заслонки (TPS) стоит на нижней стороне корпуса.',
+  specs:[['Крепление','болт и гайка, 13 Н·м'],['TPS VTA–E2','0,2–5,7 кОм (закрыта), 2,0–10,2 кОм (открыта)'],['TPS VC–E2','2,5–2,9 кОм'],['Упорный винт','до касания рычага + 1/4 оборота']],
+  service:'Каналы чистят мягкой щёткой. Датчик TPS не моют. После установки датчик выставляют щупами 0,5 и 1,0 мм.',
+  moves:[[0,[60,300,240]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(84,405,80); g.add(grp);
+    add(grp, box(70,70,30), m('alu')); add(grp, cylZ(31,6,32), m('bore'), [0,0,-15]); add(grp, box(6,78,78), m('alu'), [0,0,14]).rotation.set(0,Math.PI/2,0);
+    add(grp, cylX(20,6), m('darkSteel'), [-38,0,0]); add(grp, box(26,12,22), m('black'), [0,-40,0]);
+  }},
+{ id:'isc', g:'intake', name:'Клапан управления холостым ходом (ISCV)', code:'22270-xxxxx', qty:'1', mat:'Пластмасса, металл', src:'стр. 181 (поз. 13), 186',
+  purpose:'Шаговый клапан на боковой стороне дроссельного узла (2 винта, кольцо). Пропускает воздух в обход заслонки и держит обороты холостого хода.',
+  specs:[['Тип','шаговый (B1, B2, S1–S4)'],['Обмотки','31–61 Ом холодный, 38–71 Ом горячий'],['Холостой ход','650 ± 50 об/мин (АКПП)']],
+  service:'Нагар в клапане даёт высокие обороты на прогреве или глохнущий мотор.',
+  moves:[[0,[120,300,260]]], b:(g,m)=>{ add(g, cylX(20,26,28), m('black'), [138,405,80]); add(g, box(14,16,14), m('black'), [154,405,80]); } },
+{ id:'airPipe', g:'intake', name:'Переходник и впускной воздуховод', code:'17880 / 17881-xxxxx', qty:'1 + 1', mat:'Алюминий, резина', src:'стр. 53, 62 (поз. 2–3), 181 (поз. 1–2); фото',
+  purpose:'Алюминиевый переходник идёт от дроссельного узла поперёк над крышкой ГБЦ на правую сторону (сторона выпуска). Там к нему подходит гофрированный воздуховод от корпуса воздушного фильтра. Переходник крепится к стойке на крышке ГБЦ.',
+  specs:[['Крепление','6,5 Н·м'],['Датчик температуры воздуха','в крышке воздушного фильтра']],
+  service:'Переходник снимают первым при регулировке клапанов и замене свечей.',
+  moves:[[0,[0,420,0]]], b:(g,m)=>{
+    add(g, tube([[84,405,62],[84,425,40],[84,448,10],[84,450,-60],[84,450,-150]],34,48,24), m('alu'));
+    add(g, cylZ(38,10,32), m('alu'), [84,450,-150]);
+    add(g, box(12,48,10), m('aluDark'), [84,414,-20]);
+  }},
+{ id:'fuelRail', g:'intake', name:'Топливная рампа', code:'23807-xxxxx', qty:'1', mat:'Сталь', src:'стр. 62 (поз. 29), 177',
+  purpose:'Прямая рампа под ресивером вдоль ГБЦ на стороне впуска. Разъёмы форсунок смотрят вверх. Топливо подводится к заднему концу через гаситель пульсаций, регулятор давления стоит на переднем конце.',
+  specs:[['Крепление','через проставки, 19 Н·м'],['Давление топлива','2,75–2,87 кгс/см² (шланг вакуума снят), 2,35 на ХХ']],
+  service:'Перед снятием сбрасывают давление. Изоляторы и кольца форсунок меняют на новые.',
+  moves:[[0,[0,60,200]]], b:(g,m)=>{ add(g, cylXs(9,-246,236), m('steel')).position.set(0,302,128); for(const x of [-168,0,168]) add(g, box(14,20,22), m('darkSteel'), [x,288,120]); } },
+{ id:'injectors', g:'intake', name:'Форсунки', code:'23250-xxxxx', qty:'6', mat:'Сталь, пластмасса', src:'стр. 176–178',
+  purpose:'Электромагнитные форсунки впрыскивают топливо во впускные каналы ГБЦ. Работают двумя группами (#10 и #20).',
+  specs:[['Сопротивление','13,1–14,5 Ом при 20 °C'],['Производительность','34–44 см³ за 15 с'],['Разброс','не более 5 см³'],['Подтекание','не более 1 капли в минуту']],
+  service:'Засорение даёт неровную работу и пропуски. Форсунки проверяют на стенде.',
+  moves:[[0,[0,20,200]]], b:(g,m)=>{
+    for(let i=1;i<=6;i++){ const grp=new THREE.Group(); align(grp,V3(CX(i),268,114),V3(0,34,14)); g.add(grp);
+      add(grp, cylY(3.5,8,12), m('steel'), [0,4,0]); add(grp, cylY(7.5,22,20), m('black'), [0,18,0]); add(grp, box(10,8,14), m('black'), [0,24,-10]); add(grp, cylY(8,3,20), m('rubber'), [0,31,0]); }
+  }},
+{ id:'regulator', g:'intake', name:'Регулятор давления топлива', code:'23280-xxxxx', qty:'1', mat:'Сталь', src:'стр. 175',
+  purpose:'Держит постоянный перепад между давлением топлива и разрежением во впуске и сбрасывает лишнее топливо в бак.',
+  specs:[['Крепление','1 болт, 6 Н·м'],['Управление','вакуумный шланг от ресивера']],
+  service:'Пробитая мембрана видна по топливу в вакуумном шланге и богатой смеси.',
+  moves:[[0,[120,60,200]]], b:(g,m)=>{ add(g, cylY(16,30,24), m('steel'), [246,310,128]); add(g, cylY(3,14,8), m('steel'), [246,330,128]); } },
+{ id:'damper', g:'intake', name:'Демпфер пульсаций давления топлива', code:'23270-xxxxx', qty:'1', mat:'Сталь', src:'стр. 62 (поз. 18), 177 (поз. 9)',
+  purpose:'Стоит на заднем конце рампы, через него проходит подводящая топливная трубка. Гасит пульсации давления от работы форсунок.',
+  specs:[['Момент','32 Н·м']],
+  service:'Уплотнительные шайбы при снятии меняют.',
+  moves:[[0,[-120,60,200]]], b:(g,m)=>{ add(g, cylX(14,22,6), m('steel'), [-258,302,128]); add(g, tube([[-268,302,128],[-290,280,140],[-300,200,150],[-300,80,150]],4,24,8), m('steel')); } },
+/* ---------- Выпуск ---------- */
+{ id:'exManifold', g:'exhaust', name:'Выпускной коллектор', code:'17141-xxxxx', qty:'1', mat:'Чугун', src:'стр. 61, 68 (поз. 28); фото',
+  purpose:'Цельный литой коллектор на правой стороне ГБЦ (сторона выпуска). Каналы шести цилиндров сходятся назад, выход фланцем вниз находится под 5–6-м цилиндром. Крепится девятью гайками через три прокладки.',
+  specs:[['Крепление','9 гаек'],['Прокладки','3 шт. (на пару цилиндров)'],['Коробление фланца ГБЦ','не более 0,3 мм']],
+  service:'Перед отворачиванием гайки обрабатывают проникающей смазкой. Трещины чаще всего появляются у выхода.',
+  moves:[[0,[0,-20,-300]]], b:(g,m)=>{
+    const e=m('exhaust');
+    for(let i=1;i<=6;i++){ const x=CX(i); add(g, box(44,38,10), e, [x,255,-106]); add(g, tube([[x,255,-108],[x,246,-130],[x-14,222,-150],[x-36,196,-156]],17,32,14), e); }
+    add(g, tube([[205,200,-156],[0,190,-158],[-150,176,-160],[-188,150,-160],[-196,100,-158]],30,48,18), e);
+    add(g, cylY(40,8,32), e, [-196,96,-158]);
+  }},
+{ id:'heatShield', g:'exhaust', name:'Теплозащитные экраны коллектора', code:'17167-xxxxx', qty:'2', mat:'Штампованная сталь', src:'стр. 61; фото',
+  purpose:'Верхний экран закрывает почти весь коллектор (крепится тремя гайками), нижний отворачивают тремя болтами.',
+  specs:[['Верхний экран','3 гайки'],['Нижний экран','3 болта']],
+  service:'Дребезжание экрана — частая причина посторонних звуков на холостых.',
+  moves:[[0,[0,0,-440]]], b:(g,m)=>{
+    const s=roundRect(0,0,450,140,20); for(const [u,v] of [[-140,30],[-60,30],[20,30],[100,30],[-180,-20]]){ const h=new THREE.Path(); h.absarc(u,v,11,0,Math.PI*2,true); s.holes.push(h); }
+    const shield=add(g, exZ(s,-1.5,1.5), m('shield')); shield.position.set(-12,222,-194);
+    add(g, box(440,3,36), m('shield'), [-12,292,-178]);
+    add(g, box(120,60,3), m('shield'), [-170,120,-196]);
+  }},
+{ id:'frontPipe', g:'exhaust', name:'Приёмная труба', code:'17410-xxxxx', qty:'1', mat:'Сталь', src:'стр. 62 (поз. 16)',
+  purpose:'Отводит газы от выхода коллектора вниз и назад, к нейтрализатору и глушителям.',
+  specs:[['Крепление','гайки 44 и 63 Н·м'],['Уплотнение','прокладка фланца']],
+  service:'Перед снятием поддона на автомобиле трубу снимают.',
+  moves:[[0,[0,-260,-300]]], b:(g,m)=>{
+    const e=m('exhaust'); add(g, cylY(40,8,32), e, [-196,86,-158]);
+    add(g, tube([[-196,86,-158],[-200,10,-158],[-230,-60,-150],[-330,-85,-140],[-430,-90,-140]],27,48,16), e);
+    add(g, cylX(38,8), e, [-434,-90,-140]);
+  }},
+{ id:'o2', g:'exhaust', name:'Кислородный датчик', code:'89465-xxxxx', qty:'1', mat:'Сталь, керамика ZrO₂', src:'стр. 157, 194, 197; фото',
+  purpose:'Единственный датчик кислорода (OX) с подогревом (HT) стоит у выхода коллектора. По его сигналу ЭБУ держит состав смеси.',
+  specs:[['Подогреватель +B–HT','11,7–14,3 Ом при 20 °C'],['Сигнал VF1','не менее 8 переключений за 10 с при 2500 об/мин']],
+  service:'«Ленивый» датчик даёт перерасход и плохой отклик.',
+  moves:[[0,[0,-140,-420]]], b:(g,m)=>{
+    const grp=new THREE.Group(); align(grp,V3(-170,140,-186),V3(0,.3,-1)); g.add(grp);
+    add(grp, cylY(11,8,6), m('steel'), [0,4,0]); add(grp, cylY(8.5,26,20), m('steel'), [0,20,0]);
+    add(g, tube([[-170,150,-215],[-160,190,-225],[-120,240,-210]],2.5,16,6), m('wire'));
+  }},
+/* ---------- Зажигание и датчики ---------- */
+{ id:'distributor', g:'ign', name:'Распределитель зажигания (трамблер)', code:'19100-xxxxx', qty:'1', mat:'Алюминиевый корпус', src:'стр. 61, 62 (поз. 1), 210–211',
+  purpose:'Стоит горизонтально в посадочном отверстии переднего торца ГБЦ, соосно впускному распредвалу, рядом со шкивом ГРМ со стороны впуска (если смотреть спереди, справа от шкива). Приводится муфтой со смещённым пазом. Внутри стоят датчик оборотов NE и два датчика положения распредвала G1 и G2. Катушка и коммутатор стоят отдельно, на кузове.',
+  specs:[['Крепление','2 болта, 20 Н·м; кольцо круглого сечения'],['Зазор ротор–датчик','0,2–0,5 мм'],['Датчики G1, G2','125–200 Ом холодный'],['Датчик NE','155–250 Ом холодный'],['Опережение','8–12° до ВМТ на ХХ (с перемычкой TC–E1)']],
+  service:'Угол опережения выставляют поворотом корпуса по стробоскопу с перемычкой TC–E1. При установке совмещают выступ корпуса с канавкой муфты.',
+  moves:[[0,[300,0,0]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,CAMY,CAMZ); g.add(grp);
+    add(grp, cylXs(14,258,300), m('alu')); add(grp, exX(roundRect(0,0,26,80,8),262,270), m('alu')).rotation.x=.5;
+    add(grp, cylXs(30,300,334), m('alu')); add(grp, box(20,18,24), m('black'), [318,36,0]); add(grp, cylX(15,3), m('rubber'), [262,0,0]);
+  }},
+{ id:'distCap', g:'ign', name:'Крышка и ротор распределителя', code:'19101 / 19102-xxxxx', qty:'1 + 1', mat:'Пластмасса, латунь', src:'стр. 39, 210',
+  purpose:'Крышка с центральным выводом от катушки и шестью выводами на свечи смотрит вперёд. Ротор раздаёт искру по выводам.',
+  specs:[['Выводов','6 + центральный'],['Проверка','с ВВ-проводами, не более 25 кОм на провод']],
+  service:'Трещины и нагар на контактах дают пропуски, особенно в сырость. Крышку и ротор меняют вместе.',
+  moves:[[0,[420,0,0]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,CAMY,CAMZ); g.add(grp);
+    add(grp, cylXs(40,334,362), m('black')); add(grp, cylXs(28,362,370), m('black'));
+    for(let k=0;k<6;k++){ const a=k*60*deg; add(grp, cylXs(7,362,382,16), m('black')).position.set(0,26*Math.cos(a),26*Math.sin(a)); }
+    add(grp, cylXs(7,368,386,16), m('black')); for(const s of [-1,1]) add(grp, box(24,6,4), m('steel'), [344,0,s*42]);
+  }},
+{ id:'htWires', g:'ign', name:'Высоковольтные провода', code:'90919-21xxx', qty:'6 + 1', mat:'Силикон', src:'стр. 39, 53, 59 (поз. 23), 210',
+  purpose:'Идут от крышки распределителя назад над крышкой ГБЦ в держателях и уходят наконечниками в свечные колодцы. Центральный провод идёт к катушке на кузове.',
+  specs:[['Сопротивление','не более 25 кОм на провод'],['Раскладка в держателях','по схеме на стр. 59']],
+  service:'Пробои видны в темноте как искрение. Наконечники проверяют на следы масла из колодцев.',
+  moves:[[0,[150,260,-200]]], b:(g,m)=>{
+    const w=m('wire'), boot=cylY(8.5,24,16);
+    FIRING.forEach((cyl,k)=>{ const a=k*60*deg; const yT=CAMY+26*Math.cos(a), zT=CAMZ+26*Math.sin(a); const zo=-28+cyl*8; const x=CX(cyl);
+      add(g, tube([[382,yT,zT],[398,yT,zT],[392,385,zo+20],[330,408,zo],[x+34,406,zo],[x,402,zo*.3],[x,396,0]],3.6,96,8), w);
+      add(g, boot, m('rubber'), [x,388,0]); });
+    add(g, tube([[386,CAMY,CAMZ],[402,CAMY,CAMZ],[400,380,90],[340,440,170],[300,460,230]],3.8,48,8), w);
+    add(g, cylY(8,20,16), m('rubber'), [300,465,232]);
+  }},
+{ id:'sparkPlugs', g:'ign', name:'Свечи зажигания', code:'90919-01xxx', qty:'6', mat:'Сталь, керамика', src:'стр. 39',
+  purpose:'Стоят по центру камер сгорания, между распредвалами, в глубоких колодцах.',
+  specs:[['Тип','Denso K16R-U11 / NGK BKR5EYA11'],['Зазор','1,0–1,1 мм (предел 1,3)'],['Момент','18 Н·м']],
+  service:'По нагару на изоляторе судят о состоянии цилиндра.',
+  moves:[[1,[0,850,0]]], b:(g,m)=>{
+    for(let i=1;i<=6;i++){ const x=CX(i); add(g, cylY(7,19,20), m('steel'), [x,226,0]); add(g, cylY(9.5,10,6), m('steel'), [x,241,0]); add(g, cylY(5.5,52,20), m('ceramic'), [x,272,0]); add(g, cylY(2.6,8,10), m('steel'), [x,302,0]); add(g, box(2,5,6), m('steel'), [x,214,3]); }
+  }},
+{ id:'knock', g:'ign', name:'Датчик детонации', code:'89615-xxxxx', qty:'1', mat:'Сталь, пьезоэлемент', src:'стр. 68 (поз. 12), 158, 190',
+  purpose:'Пьезодатчик на левой стороне блока (сторона впуска), над масляным фильтром. Когда появляется детонация, ЭБУ уменьшает угол опережения.',
+  specs:[['Код неисправности','52 (KNK)'],['Количество','1 (на моторе после 08.1998 их два)']],
+  service:'Датчик затягивают строго моментом: от него зависит чувствительность.',
+  moves:[[0,[0,40,200]]], b:(g,m)=>{ add(g, cylZ(13,10,6), m('steel'), [-20,95,104]); add(g, cylZ(15,14,24), m('black'), [-20,95,116]); add(g, box(10,10,12), m('black'), [-20,108,120]); } },
+/* ---------- Навесное ---------- */
+{ id:'crankPulley', g:'acc', name:'Шкив коленвала с демпфером (трёхручьевой)', code:'13470-xxxxx', qty:'1', mat:'Чугун, резина', src:'стр. 37, 58–59 (поз. 18)',
+  purpose:'Приводит три ремня навесного: кондиционера, генератора и ГУР. Резиновый демпфер гасит крутильные колебания коленвала. Канавка шкива совмещается с меткой «0» на крышке ГРМ №1.',
+  specs:[['Момент болта','220 Н·м'],['Ручьёв','3'],['Снятие','съёмником']],
+  service:'Расслоение резины демпфера даёт биение и вибрации.',
+  moves:[[1,[340,0,0]]], b:(g,m)=>{
+    const piv=new THREE.Group(); g.add(piv); spin(piv,1);
+    add(piv, cylXs(76,302,348,48), m('darkSteel')); for(let k=0;k<4;k++) add(piv, cylX(79,1.6,48), m('darkSteel'), [XAC[0]+k*14,0,0]);
+    add(piv, exX(discShape(66,56),348,350.5,0,40), m('rubber')); add(piv, cylXs(30,296,352), m('darkSteel')); add(piv, cylXs(11,352,362,6), m('steel'));
+  }},
+{ id:'beltAC', g:'acc', name:'Ремень компрессора кондиционера', code:'90916-02xxx', qty:'1', mat:'Резина', src:'стр. 36–38, 59 (поз. 29)',
+  purpose:'Самый задний ремень на шкиве КВ. Обводит шкив КВ, обводной ролик с регулировкой и шкив компрессора.',
+  specs:[['Прогиб под 98 Н','новый 7–8,5 мм, б/у 9–11 мм'],['Регулировка','положением обводного ролика']],
+  service:'Ремень заменяют при трещинах на рёбрах.',
+  moves:[[0,[560,0,0]]], b:(g,m)=>{ add(g, beltGeo([AP.crank,AP.acIdler,AP.ac],XAC[0],XAC[1],5), m('rubber')); } },
+{ id:'beltAlt', g:'acc', name:'Ремень генератора', code:'90916-02xxx', qty:'1', mat:'Резина', src:'стр. 36–37, 59 (поз. 27)',
+  purpose:'Средний ремень, обводит шкив КВ, шкив помпы и шкив генератора.',
+  specs:[['Прогиб под 98 Н','новый 11–13 мм, б/у 14–18 мм'],['Регулировка','болтом C генератора']],
+  service:'Свист на холодную указывает на слабое натяжение.',
+  moves:[[0,[600,0,0]]], b:(g,m)=>{ add(g, beltGeo([AP.crank,AP.wp,AP.alt],XALT[0],XALT[1],5), m('rubber')); } },
+{ id:'beltPS', g:'acc', name:'Ремень насоса ГУР', code:'90916-02xxx', qty:'1', mat:'Резина', src:'стр. 36–37, 59 (поз. 28)',
+  purpose:'Передний ремень, обводит шкив КВ, насос ГУР и второй ручей шкива помпы.',
+  specs:[['Прогиб под 98 Н','новый 5,5–7 мм, б/у 7–9 мм'],['Регулировка','перемещением насоса, болты A 40 и B 59 Н·м']],
+  service:'Гул ГУР при повороте часто означает проскальзывание ремня.',
+  moves:[[0,[640,0,0]]], b:(g,m)=>{ add(g, beltGeo([AP.crank,AP.ps,AP.wp],XPS[0],XPS[1],5), m('rubber')); } },
+{ id:'alternator', g:'acc', name:'Генератор', code:'27060-xxxxx', qty:'1', mat:'Алюминиевый корпус', src:'стр. 37, 61–62, 68 (поз. 15–16), 221–225; фото',
+  purpose:'Стоит спереди слева вверху (сторона впуска), на уровне ГБЦ, перед первым патрубком впускного коллектора. Качается на болте A, натяжение задаётся регулировочной планкой и болтом C.',
+  specs:[['Крепление','болт A 45 Н·м, болт B 13 Н·м'],['Напряжение без нагрузки','14,0–15,0 В при 25 °C'],['Ток под нагрузкой','не менее 30 А при 2000 об/мин'],['Щётки','10,5 мм (мин. 1,5)']],
+  service:'Чтобы снять ГБЦ, генератор снимают целиком. Изнашиваются щётки, подшипники и диодный мост.',
+  moves:[[0,[80,80,260]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,AP.alt.y,AP.alt.z); g.add(grp);
+    add(grp, cylXs(62,236,306,40), m('alu')); add(grp, cylXs(56,228,236,40), m('aluDark')); add(grp, cylXs(50,306,314,40), m('darkSteel')); add(grp, cylXs(8,314,322,12), m('steel'));
+    for(let k=0;k<10;k++){ const a=k*36*deg; add(grp, box(52,4,8), m('black'), [270,63*Math.cos(a),63*Math.sin(a)]).rotation.x=a; }
+    add(grp, cylX(5,12,10), m('copper'), [222,24,16]);
+    add(g, box(40,26,40), m('aluDark'), [270,AP.alt.y-50,118]); add(g, box(16,70,10), m('steel'), [290,AP.alt.y-80,150]);
+    const piv=new THREE.Group(); piv.position.set(0,AP.alt.y,AP.alt.z); g.add(piv); spin(piv,AP.crank.r/AP.alt.r);
+    vpulley(piv,m,XALT[0],XALT[1],AP.alt.r);
+  }},
+{ id:'acComp', g:'acc', name:'Компрессор кондиционера с кронштейном', code:'88320-xxxxx', qty:'1', mat:'Алюминий', src:'стр. 68 (поз. 17), 122; фото',
+  purpose:'Стоит спереди слева внизу (сторона впуска), на литом кронштейне, к которому крепится и масляный насос. Включается электромагнитной муфтой в шкиве.',
+  specs:[['Крепление компрессора','4 болта, 25 Н·м'],['Кронштейн','47–48 Н·м'],['Муфта','электромагнитная']],
+  service:'Перед снятием компрессора с автомобиля хладагент откачивают, иначе компрессор отводят в сторону, не отсоединяя шланги.',
+  moves:[[0,[80,-80,300]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,AP.ac.y,AP.ac.z); g.add(grp);
+    add(grp, cylXs(58,172,288,40), m('alu')); for(const x of [195,230,265]) add(grp, cylX(60,4,40), m('aluDark'), [x,0,0]); add(grp, cylXs(54,160,172,40), m('aluDark'));
+    for(const x of [200,245]) add(grp, cylY(10,24,16), m('darkSteel'), [x,66,0]); add(grp, cylXs(48,288,304,40), m('darkSteel'));
+    add(g, box(70,90,40), m('iron'), [230,AP.ac.y+10,122]);
+    const piv=new THREE.Group(); piv.position.set(0,AP.ac.y,AP.ac.z); g.add(piv); spin(piv,AP.crank.r/AP.ac.r);
+    add(piv, cylXs(AP.ac.r,XAC[0],XAC[1],48), m('steel')); add(piv, cylX(46,4,40), m('darkSteel'), [XAC[1]+2,0,0]);
+  }},
+{ id:'acIdler', g:'acc', name:'Обводной ролик ремня кондиционера', code:'88440-xxxxx', qty:'1', mat:'Сталь', src:'стр. 37–38',
+  purpose:'Стоит в центре над шкивом КВ, между помпой и компрессором. Натяжение ремня кондиционера регулируют перемещением ролика болтом B.',
+  specs:[['Гайка ролика','40 Н·м']],
+  service:'Шум подшипника устраняют заменой ролика.',
+  moves:[[0,[300,0,120]]], b:(g,m)=>{
+    add(g, box(10,60,30), m('steel'), [300,AP.acIdler.y-20,AP.acIdler.z+18]);
+    const piv=new THREE.Group(); piv.position.set(0,AP.acIdler.y,AP.acIdler.z); g.add(piv); spin(piv,AP.crank.r/AP.acIdler.r);
+    add(piv, cylXs(AP.acIdler.r,XAC[0],XAC[1],40), m('steel')); add(piv, cylXs(10,XAC[0]-4,XAC[1]+4,20), m('darkSteel'));
+  }},
+{ id:'psPump', g:'acc', name:'Насос гидроусилителя руля', code:'44320-xxxxx', qty:'1', mat:'Литой корпус', src:'стр. 37, 128; фото',
+  purpose:'Лопастной насос спереди справа внизу (сторона выпуска), почти на уровне коленвала, на кронштейне у помпы. На корпусе есть клапан повышения оборотов холостого хода.',
+  specs:[['Крепление','болт A 40 Н·м (верхний), болт B 59 Н·м (нижний)'],['Кронштейн','A 40, B 20, C 19 Н·м']],
+  service:'Течь сальника вала и шлангов. Насос снимают, чтобы добраться до помпы.',
+  moves:[[0,[80,60,-260]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,AP.ps.y,AP.ps.z); g.add(grp);
+    add(grp, cylXs(44,262,326,36), m('darkSteel')); add(grp, cylXs(10,326,338,12), m('steel')); add(grp, box(24,24,24), m('darkSteel'), [300,48,0]); add(grp, cylY(9,24,12), m('black'), [286,-48,0]);
+    add(g, box(40,50,24), m('aluDark'), [290,AP.ps.y+30,-118]);
+    const piv=new THREE.Group(); piv.position.set(0,AP.ps.y,AP.ps.z); g.add(piv); spin(piv,AP.crank.r/AP.ps.r);
+    vpulley(piv,m,XPS[0],XPS[1],AP.ps.r);
+  }},
+{ id:'starter', g:'acc', name:'Стартер', code:'28100-xxxxx', qty:'1', mat:'Сталь, алюминий', src:'стр. 213–219 (без привязки к мотору)',
+  purpose:'Электродвигатель с тяговым реле. При пуске вводит шестерню в зацепление с венцом ведущего диска. Крепится к картеру гидротрансформатора АКПП, поэтому на снятом моторе его нет. В модели показан ≈ слева сзади, под впускным коллектором.',
+  specs:[['Мощность','≈1,0–1,4 кВт (руководство не уточняет для 1G-FE)'],['Ток без нагрузки','не более 90 А при 11,5 В (1,0–1,4 кВт)'],['Щётки','13,5–15,5 мм (мин. 8,5–10)']],
+  service:'Подгорают контакты тягового реле: стартер щёлкает, но не крутит. Изнашиваются щётки и обгонная муфта.',
+  moves:[[0,[-80,-140,240]]], b:(g,m)=>{
+    const grp=new THREE.Group(); grp.position.set(0,-60,158); g.add(grp);
+    add(grp, cylXs(42,-260,-150,36), m('black')); add(grp, cylXs(36,-150,-136,36), m('aluDark')); add(grp, cylXs(32,-298,-260,36), m('alu'));
+    add(grp, cylXs(22,-252,-178,28), m('zinc')).position.set(0,40,20); add(grp, cylX(5,10,10), m('copper'), [-172,40,20]);
+    add(grp, box(8,90,90), m('alu'), [-266,0,0]); add(grp, exX(gearShape(13,11,3,0),-292,-280,0,6), m('steel')).position.set(0,14,-34);
+  }},
+{ id:'mountL', g:'acc', name:'Левая опора двигателя (сторона впуска)', code:'12361-xxxxx', qty:'1', mat:'Сталь, резина', src:'стр. 68 (поз. 27), 123; фото',
+  purpose:'Кронштейн с подушкой в средней части блока под масляным фильтром.',
+  specs:[['Крепление','53 Н·м к блоку'],['Подушка','амортизатор с кронштейном']],
+  service:'Порванная подушка даёт удары при трогании и вибрации.',
+  moves:[[0,[0,-60,240]]], b:(g,m)=>buildMount(g,m,1) },
+{ id:'mountR', g:'acc', name:'Правая опора двигателя (сторона выпуска)', code:'12361-xxxxx', qty:'1', mat:'Сталь, резина', src:'стр. 68 (поз. 7), 123; фото',
+  purpose:'Парная опора на правой стороне блока, под выпускным коллектором.',
+  specs:[['Крепление','53 Н·м к блоку']],
+  service:'Со стороны выпуска резина стареет быстрее из-за нагрева.',
+  moves:[[0,[0,-60,-240]]], b:(g,m)=>buildMount(g,m,-1) },
+];
+
+/* ---------- составные строители ---------- */
+function buildValves(g,m,side){
+  const rh=side>0?13.5:12; const hd=cylY(rh,2.4,32), tu=new THREE.CylinderGeometry(3.4,rh*.82,9,24), stem=cylY(3,84,12), ret=cylY(11,3,24);
+  for(let i=1;i<=6;i++) for(const dx of [-15,15]){ const grp=new THREE.Group(); align(grp,V3(CX(i)+dx,206,side*16),valveDir(side)); g.add(grp);
+    add(grp,hd,m('steel'),[0,1.2,0]); add(grp,tu,m('steel'),[0,6.9,0]); add(grp,stem,m('steel'),[0,44,0]); add(grp,springGeo,m('darkSteel'),[0,50,0]); add(grp,ret,m('darkSteel'),[0,81,0]); }
+}
+function buildCam(g,m,side){
+  const piv=new THREE.Group(); piv.position.set(0,CAMY,side*CAMZ); g.add(piv); spin(piv, side>0?-.5:.5);
+  add(piv, cylXs(11,-262, side>0?262:292,24), m('steel'));
+  const jg=cylX(13.5,18,32); for(let j=0;j<7;j++) add(piv, jg, m('steel'), [Math.max(-240,Math.min(240,JX(j))),0,0]);
+  for(let i=1;i<=6;i++) for(const dx of [-15,15]){ const o=add(piv, lobeGeo, m('steel'), [CX(i)+dx,0,0]); o.rotation.x = Math.PI/2 + side*(-TDC[i]/2*deg) + (side>0?-1.2:1.2) + (dx>0?.04:0); }
+  add(piv, camGearGeo, m('darkSteel'), [246,0,0]);
+  if(side<0){ add(piv, exX(gearShape(CAMZ+1.6,34,3.2,0),232,240), m('steel')); add(piv, cylX(16,10), m('rubber'), [258,0,0]); }
+  else add(piv, box(6,8,18), m('steel'), [262,0,0]);
+}
+function buildMount(g,m,s){
+  add(g, box(76,60,46), m('iron'), [-40,-10,s*128]);
+  add(g, cylZ(30,36,32), m('rubber'), [-40,-20,s*168]);
+  for(const z of [150,186]) add(g, cylZ(34,4,32), m('steel'), [-40,-20,s*z]);
+  add(g, box(60,10,60), m('steel'), [-40,-52,s*190]);
+}
+
+/* ============ СЦЕНА ============ */
+const stage=document.getElementById('stage'), labelsEl=document.getElementById('labels');
+const renderer=new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+stage.insertBefore(renderer.domElement, labelsEl);
+const scene=new THREE.Scene();
+const pmrem=new THREE.PMREMGenerator(renderer); scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff,0x404850,.55));
+const dl=new THREE.DirectionalLight(0xffffff,1.3); dl.position.set(900,1600,1200); scene.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,.45); dl2.position.set(-1200,500,-900); scene.add(dl2);
+const camera=new THREE.PerspectiveCamera(35,1,5,30000);
+const controls=new OrbitControls(camera, renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.08; controls.target.set(0,130,0); controls.minDistance=150; controls.maxDistance=9000;
+let grid=null;
+function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#888'; }
+function buildGrid(){ if(grid){ scene.remove(grid); grid.geometry.dispose(); }
+  grid=new THREE.GridHelper(4000,40,new THREE.Color(cssVar('--grid1')),new THREE.Color(cssVar('--grid2'))); grid.position.y=-200; scene.add(grid); needs=true; }
+
+/* ============ СБОРКА ДЕТАЛЕЙ ============ */
+// Модель описана в координатах с впуском на +Z; зеркалим по Z, чтобы впуск (LH) оказался слева по ходу автомобиля.
+const engine=new THREE.Group(); engine.scale.z=-1; scene.add(engine);
+const offW=p=>V3(p.root.position.x,p.root.position.y,-p.root.position.z);
+const parts=[]; const byId={}; let uidN=0;
+for(const d of DEFS){
+  const root=new THREE.Group(); root.userData.partId=d.id; const mats={};
+  const m=n=>mats[n]||(mats[n]=baseMat[n].clone());
+  d.b(root,m);
+  root.traverse(o=>{ if(o.isMesh) o.userData.partId=d.id; });
+  engine.add(root);
+  const p={...d, root, mats, uid:'1G-'+String(++uidN).padStart(2,'0'), visible:true, groupVisible:true};
+  parts.push(p); byId[d.id]=p;
+}
+// кинематика: начальная поза
+let theta=0;
+function updateKinematics(){
+  for(let i=1;i<=6;i++){ const a=-TDC[i]*deg+theta; const yc=R*Math.cos(a), zc=R*Math.sin(a); const yp=yc+Math.sqrt(LROD*LROD-zc*zc);
+    kin.pistons[i].position.y=yp; const r=kin.rods[i]; r.position.set(CX(i),yc,zc); r.rotation.x=Math.atan2(-zc, yp-yc); }
+  for(const s of spinners) s.obj.rotation.x=theta*s.ratio;
+}
+updateKinematics();
+// локальные габариты деталей
+for(const p of parts){ p.root.updateMatrixWorld(true); p.box=new THREE.Box3().setFromObject(p.root); p.center=p.box.getCenter(new THREE.Vector3()); p.size=p.box.getSize(new THREE.Vector3()).length(); }
+// габариты собранного двигателя
+{ const bb=new THREE.Box3(); for(const p of parts) bb.union(p.box); const s=bb.getSize(new THREE.Vector3()); const r10=v=>Math.round(v/10)*10;
+  document.getElementById('dimSpec').innerHTML=`<b>Габариты макета</b>≈${r10(s.x)} × ${r10(s.z)} × ${r10(s.y)} мм`; }
+document.getElementById('loading').remove();
+
+/* ============ РАЗБОРКА ============ */
+let explodeT=0;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function partOffset(p,t,out){ out.set(0,0,0); for(const [st,v] of p.moves){ const k=ease(Math.min(1,Math.max(0,t*6-st))); out.x+=v[0]*k; out.y+=v[1]*k; out.z+=v[2]*k; } return out; }
+const tmpV=new THREE.Vector3();
+function applyExplode(){ for(const p of parts){ partOffset(p,explodeT,tmpV); p.root.position.copy(tmpV); } needs=true; }
+
+/* ============ ВИДИМОСТЬ, ПОДСВЕТКА, РЕНТГЕН ============ */
+let selected=null, hovered=null, xray=false, isolate=false;
+const ACC=new THREE.Color(0xff7a1a), HOV=new THREE.Color(0x6a7a8a);
+function setEmissive(p,col,int){ for(const mt of Object.values(p.mats)){ mt.emissive.copy(col); mt.emissiveIntensity=int; } }
+function refreshHighlight(){ for(const p of parts){ if(p===selected) setEmissive(p,ACC,.55); else if(p===hovered) setEmissive(p,HOV,.35); else setEmissive(p,new THREE.Color(0),0); } needs=true; }
+function applyXray(){ for(const p of parts){ const on=xray&&p.xray; for(const mt of Object.values(p.mats)){ mt.transparent=on; mt.opacity=on?.16:1; mt.depthWrite=!on; mt.needsUpdate=true; } p.root.renderOrder=on?2:0; } needs=true; }
+function isShown(p){ return p.visible && p.groupVisible && (!isolate || p===selected); }
+function applyVisibility(){ for(const p of parts) p.root.visible=isShown(p); syncList(); needs=true; }
+
+/* ============ КАМЕРА ============ */
+const VIEWS={ iso:[1,.55,-.85], front:[1,.12,0.001], intake:[0.001,.12,-1], exhaust:[0.001,.12,1], top:[0.05,1,-0.02], rear:[-1,.2,-0.25] };
+function visibleBounds(){ const bb=new THREE.Box3(); for(const p of parts){ if(!isShown(p)) continue; const b=p.box.clone(); b.translate(offW(p)); bb.union(b); } return bb; }
+let camAnim=null;
+function flyTo(target,pos,dur=650){ camAnim={t0:performance.now(),dur,ft:controls.target.clone(),fp:camera.position.clone(),tt:target,tp:pos}; needs=true; }
+function fitDist(radius){ const fov=camera.fov*deg; const fovH=2*Math.atan(Math.tan(fov/2)*camera.aspect); return radius/Math.sin(Math.min(fov,fovH)/2)*1.02; }
+function setView(name,animate=true){ const bb=visibleBounds(); if(bb.isEmpty()) return; const c=bb.getCenter(new THREE.Vector3()); const r=bb.getSize(new THREE.Vector3()).length()/2;
+  const dir=V3(...VIEWS[name]).normalize(); const pos=c.clone().add(dir.multiplyScalar(fitDist(r)*.85)); animate?flyTo(c,pos):(controls.target.copy(c),camera.position.copy(pos),controls.update()); }
+function focusPart(p){ const c=p.center.clone().add(offW(p)); const dir=camera.position.clone().sub(controls.target).normalize(); const d=Math.max(260,fitDist(p.size/2)*1.1); flyTo(c,c.clone().add(dir.multiplyScalar(d))); }
+function ensureFits(){ const bb=visibleBounds(); if(bb.isEmpty()) return; const r=bb.getSize(new THREE.Vector3()).length()/2; const need=fitDist(r)*.8; const cur=camera.position.distanceTo(controls.target);
+  if(cur<need*.98){ const dir=camera.position.clone().sub(controls.target).normalize(); camera.position.copy(controls.target).add(dir.multiplyScalar(cur+(need-cur)*.15)); return true; } return false; }
+
+/* ============ ПОДПИСИ ============ */
+let labelMode='groups'; const lblEls=new Map();
+function getLabel(key,text,cls,onClick){ let el=lblEls.get(key); if(!el){ el=document.createElement('div'); el.className='lbl '+cls; el.textContent=text; el.addEventListener('click',e=>{e.stopPropagation(); onClick();}); labelsEl.appendChild(el); el._w=Math.max(40,text.length*(cls==='grp'?7.4:6.4)+16); lblEls.set(key,el);} return el; }
+const proj=new THREE.Vector3();
+function updateLabels(){
+  const W=stage.clientWidth, H=stage.clientHeight; const items=[];
+  if(labelMode==='parts'){ for(const p of parts){ if(!isShown(p)) continue; items.push({key:p.id,text:p.name,cls:'',pos:p.center.clone().add(offW(p)),sel:p===selected,click:()=>select(p)}); } }
+  else if(labelMode==='groups'){ for(const [gk,G] of Object.entries(GROUPS)){ const ps=parts.filter(p=>p.g===gk&&isShown(p)); if(!ps.length) continue; const c=new THREE.Vector3(); ps.forEach(p=>c.add(p.center).add(offW(p))); c.divideScalar(ps.length); items.push({key:'g_'+gk,text:G.name,cls:'grp',pos:c,sel:selected&&selected.g===gk,click:()=>select(ps[0])}); }
+    if(selected&&isShown(selected)) items.push({key:selected.id,text:selected.name,cls:'',pos:selected.center.clone().add(offW(selected)),sel:true,click:()=>{}}); }
+  else if(selected&&isShown(selected)) items.push({key:selected.id,text:selected.name,cls:'',pos:selected.center.clone().add(offW(selected)),sel:true,click:()=>{}});
+  for(const it of items){ proj.copy(it.pos).project(camera); it.x=(proj.x*.5+.5)*W; it.y=(-proj.y*.5+.5)*H; it.ok=proj.z<1&&proj.z>-1; it.d=proj.z; }
+  items.sort((a,b)=>(b.sel-a.sel)||(a.d-b.d));
+  const placed=[]; const used=new Set();
+  for(const it of items){ if(!it.ok) continue; const el=getLabel(it.key,it.text,it.cls,it.click); const w=el._w, h=it.cls==='grp'?22:19; const r={x:it.x+6,y:it.y-h/2,w,h};
+    if(!it.sel && placed.some(q=>r.x<q.x+q.w+2&&r.x+r.w+2>q.x&&r.y<q.y+q.h+1&&r.y+r.h+1>q.y)) continue;
+    placed.push(r); used.add(it.key); el.style.transform=`translate(${Math.round(r.x)}px,${Math.round(r.y)}px)`; el.classList.toggle('sel',!!it.sel); el.style.display=''; }
+  for(const [k,el] of lblEls) if(!used.has(k)) el.style.display='none';
+}
+
+/* ============ ВЫБОР ДЕТАЛИ ============ */
+const ray=new THREE.Raycaster(); const ndc=new THREE.Vector2();
+function pick(cx,cy){ const rc=renderer.domElement.getBoundingClientRect(); ndc.set((cx-rc.left)/rc.width*2-1, -(cy-rc.top)/rc.height*2+1); ray.setFromCamera(ndc,camera);
+  const roots=parts.filter(p=>isShown(p)&&!(xray&&p.xray)).map(p=>p.root); const hit=ray.intersectObjects(roots,true)[0]; return hit?byId[hit.object.userData.partId]:null; }
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{ down={x:e.clientX,y:e.clientY,t:performance.now()}; });
+renderer.domElement.addEventListener('pointerup',e=>{ if(!down) return; const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y); if(moved<6&&performance.now()-down.t<600){ const p=pick(e.clientX,e.clientY); if(p) select(p); } down=null; });
+let hoverQ=false;
+renderer.domElement.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse'||e.buttons) return; if(hoverQ) return; hoverQ=true; requestAnimationFrame(()=>{ hoverQ=false; const p=pick(e.clientX,e.clientY); if(p!==hovered){ hovered=p; renderer.domElement.style.cursor=p?'pointer':''; refreshHighlight(); } }); });
+renderer.domElement.addEventListener('pointerleave',()=>{ if(hovered){ hovered=null; refreshHighlight(); } });
+
+const $=id=>document.getElementById(id);
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function select(p){
+  selected=p; refreshHighlight();
+  $('iGroup').textContent=GROUPS[p.g].name; $('iName').textContent=p.name;
+  $('iChips').innerHTML=[['ID в макете',p.uid],['Каталог Toyota',p.code],['Кол-во',p.qty],['Материал',p.mat],['Источник','РЭ '+p.src]].map(([k,v])=>`<span class="chip"><b>${k}</b>${esc(v)}</span>`).join('');
+  $('iPurpose').textContent=p.purpose; $('iService').textContent=p.service;
+  $('iSpecs').innerHTML=p.specs.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  $('hudSel').textContent=p.uid+' · '+p.name;
+  document.querySelectorAll('.pbtn').forEach(b=>b.classList.toggle('sel',b.dataset.id===p.id));
+  const btn=document.querySelector(`.pbtn[data-id="${p.id}"]`); if(btn){ const det=btn.closest('details'); if(det&&!det.open) det.open=true; }
+  if(isolate) applyVisibility();
+  if(!isShown(p)){ p.visible=true; p.groupVisible=true; syncGroupChecks(); applyVisibility(); }
+  needs=true;
+}
+
+/* ============ СПИСОК ДЕТАЛЕЙ ============ */
+const listEl=$('list');
+for(const [gk,G] of Object.entries(GROUPS)){
+  const ps=parts.filter(p=>p.g===gk); const det=document.createElement('details'); det.open=gk==='block'||gk==='ign';
+  det.innerHTML=`<summary><input type="checkbox" checked id="chk_${gk}" aria-label="Показать узел ${esc(G.name)}"><span class="dot" style="background:${G.color}"></span><span>${esc(G.name)}</span><span class="n">${ps.length}</span></summary><div class="plist"></div>`;
+  const pl=det.querySelector('.plist');
+  for(const p of ps){ const b=document.createElement('button'); b.className='pbtn'; b.dataset.id=p.id; b.innerHTML=`<span class="id">${p.uid}</span><span>${esc(p.name)}</span>`; b.addEventListener('click',()=>{ select(p); }); pl.appendChild(b); }
+  const chk=det.querySelector('input'); chk.addEventListener('click',e=>e.stopPropagation()); chk.addEventListener('change',()=>{ for(const p of ps) p.groupVisible=chk.checked; applyVisibility(); });
+  listEl.appendChild(det);
+}
+function syncGroupChecks(){ for(const gk of Object.keys(GROUPS)){ const c=$('chk_'+gk); if(c) c.checked=parts.some(p=>p.g===gk&&p.groupVisible); } }
+function syncList(){ document.querySelectorAll('.pbtn').forEach(b=>b.classList.toggle('off',!isShown(byId[b.dataset.id]))); }
+$('search').addEventListener('input',e=>{ const q=e.target.value.trim().toLowerCase();
+  document.querySelectorAll('#list details').forEach(det=>{ let any=false; det.querySelectorAll('.pbtn').forEach(b=>{ const p=byId[b.dataset.id]; const hit=!q||(p.name+' '+p.code+' '+p.uid).toLowerCase().includes(q); b.hidden=!hit; any=any||hit; }); det.hidden=!any; if(q&&any) det.open=true; }); });
+
+/* ============ ЭЛЕМЕНТЫ УПРАВЛЕНИЯ ============ */
+const ticks=$('ticks'); STAGES.forEach((s,i)=>{ const sp=document.createElement('span'); sp.textContent=s; sp.title=STAGE_FULL[i]; ticks.appendChild(sp); });
+function stageText(){ if(explodeT<=0.001) return 'Собран'; if(explodeT>=.999) return 'Полностью разобран'; const i=Math.min(5,Math.floor(explodeT*6)); return `Этап ${i+1} из 6 · ${STAGE_FULL[i]}`; }
+$('explode').addEventListener('input',e=>{ explodeT=e.target.value/1000; applyExplode(); const t=stageText(); $('stageOut').textContent=t; $('hudStage').textContent=t;
+  const cur=Math.min(5,Math.floor(explodeT*6)); [...ticks.children].forEach((s,i)=>s.classList.toggle('on',explodeT>0&&i<=cur)); autoFit=true; });
+let autoFit=false;
+$('lblSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; labelMode=b.dataset.mode; [...$('lblSeg').children].forEach(x=>x.setAttribute('aria-pressed',String(x===b))); needs=true; });
+$('xray').addEventListener('click',e=>{ xray=!xray; e.currentTarget.setAttribute('aria-pressed',String(xray)); applyXray(); });
+let spinning=false; $('spinBtn').addEventListener('click',e=>{ spinning=!spinning; e.currentTarget.setAttribute('aria-pressed',String(spinning)); });
+$('views').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setView(b.dataset.view); });
+$('focusBtn').addEventListener('click',()=>selected&&focusPart(selected));
+$('isoBtn').addEventListener('click',e=>{ isolate=!isolate; e.currentTarget.setAttribute('aria-pressed',String(isolate)); applyVisibility(); if(isolate&&selected) focusPart(selected); });
+$('hideBtn').addEventListener('click',()=>{ if(!selected) return; selected.visible=false; if(isolate){ isolate=false; $('isoBtn').setAttribute('aria-pressed','false'); } applyVisibility(); });
+$('showAllBtn').addEventListener('click',()=>{ for(const p of parts){ p.visible=true; p.groupVisible=true; } isolate=false; $('isoBtn').setAttribute('aria-pressed','false'); syncGroupChecks(); applyVisibility(); });
+function step(d){ const i=parts.indexOf(selected); select(parts[(i+d+parts.length)%parts.length]); }
+$('prevBtn').addEventListener('click',()=>step(-1)); $('nextBtn').addEventListener('click',()=>step(1));
+if(matchMedia('(pointer:coarse)').matches) $('hint').textContent='Вращение одним пальцем · масштаб щипком · касание выбирает деталь';
+
+/* ============ ТЕМА, РАЗМЕР ============ */
+const mq=matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener?.('change',buildGrid);
+new MutationObserver(buildGrid).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+function resize(){ const w=stage.clientWidth, h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); needs=true; }
+new ResizeObserver(resize).observe(stage);
+
+/* ============ ЦИКЛ ============ */
+let needs=true, last=performance.now();
+controls.addEventListener('change',()=>{ needs=true; });
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(spinning){ theta-=dt*Math.PI*2*(reduce?.15:.45); updateKinematics(); needs=true; }
+  if(camAnim){ const k=Math.min(1,(now-camAnim.t0)/camAnim.dur); const e=ease(k); controls.target.lerpVectors(camAnim.ft,camAnim.tt,e); camera.position.lerpVectors(camAnim.fp,camAnim.tp,e); if(k>=1) camAnim=null; needs=true; }
+  else if(autoFit){ autoFit=ensureFits(); needs=true; }
+  controls.update();
+  if(needs){ renderer.render(scene,camera); updateLabels(); needs=false; }
+  requestAnimationFrame(loop);
+}
+resize(); buildGrid(); applyExplode(); applyVisibility();
+setView('iso',false); select(byId.distributor);
+requestAnimationFrame(loop);
+</script>
